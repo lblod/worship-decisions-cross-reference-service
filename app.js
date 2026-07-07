@@ -98,11 +98,14 @@ app.get('/document-information', async function (req, res) {
     let decisionType;
 
     /*
-      When logged in as a municipality and opening a submission sent by that municipality, we need extra info on whether
-      a CKB exists between the EB and the municipality to pick the correct mapping and triples.
+      When logged in as a municipality and opening a submission sent by that
+      municipality, we need extra info on whether a CKB exists between the EB
+      and the municipality to pick the correct mapping and triples.
 
-      We exclude the case where, when logged in as a municipality, the user opens a submission that the municipality can
-      view BUT that has been submitted by a different administrative units (in practice, it will always be a CKB).
+      We exclude the case where, when logged in as a municipality, the user
+      opens a submission that the municipality can view BUT that has been
+      submitted by a different administrative units (in practice, it will
+      always be a CKB).
     */
     if (isLoggedInAsGemeente && !isSubmissionSentByCKB) {
         if (forDecision && !referrerDecisionType) {
