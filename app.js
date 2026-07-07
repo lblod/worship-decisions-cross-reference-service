@@ -36,7 +36,7 @@ app.get('/search-documents', async function (req, res) {
 
     const referrerOrganisation = req.referrerOrganisation;
     const referrerOrgType = await getOrganisationType(referrerOrganisation);
-    const referredOrgType = await getOrganisationType(referredOrganisation);
+    let referredOrgType = await getOrganisationType(referredOrganisation);
 
     let query;
 
@@ -63,11 +63,10 @@ app.get('/search-documents', async function (req, res) {
       }
 
       if (ckbUri) {
-        const ckbType = await getOrganisationType(ckbUri);
-        decisionType = await getReferredDecisionType(referrerDecisionType, referrerOrgType, ckbType);
-      } else {
-        decisionType = await getReferredDecisionType(referrerDecisionType, referrerOrgType, referredOrgType);
+        referredOrgType = await getOrganisationType(ckbUri);
       }
+
+      decisionType = await getReferredDecisionType(referrerDecisionType, referrerOrgType, referredOrgType);
 
       if (!decisionType) {
         return invalidDecisionTypeError(res, referrerDecisionType);
