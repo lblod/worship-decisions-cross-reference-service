@@ -10,12 +10,13 @@ import {
   isDecisionTypeFromCKB,
   isCkbRelevantForDecisionType,
   prepareCKBSearchQuery,
-  USE_SUDO_QUERIES
+  USE_SUDO_QUERIES,
 } from './query-utils';
 import { referrerOrganisation } from './middlewares';
 import { invalidDecisionTypeError, sendTurtleResponse } from './utils';
 
-const BYPASS_HOP_CENTRAAL_BESTUUR = process.env.BYPASS_HOP_CENTRAAL_BESTUUR || false;
+const BYPASS_HOP_CENTRAAL_BESTUUR =
+  process.env.BYPASS_HOP_CENTRAAL_BESTUUR || false;
 
 app.use(referrerOrganisation);
 
@@ -30,7 +31,8 @@ app.get('/search-documents', async function (req, res) {
 
     if (!referrerDecisionType || !referredOrganisation) {
       return res.status(400).json({
-        error: "Missing required query parameters. Please provide 'forDecisionType' and 'forEenheid'."
+        error:
+          'Missing required query parameters. Please provide \'forDecisionType\' and \'forEenheid\'.',
       });
     }
 
@@ -41,16 +43,25 @@ app.get('/search-documents', async function (req, res) {
     let query;
 
     if (await isCKB(referrerOrganisation)) {
-      const relatedDecisionType = await getReferredDecisionType(referrerDecisionType, referrerOrgType, referredOrgType);
+      const relatedDecisionType = await getReferredDecisionType(
+        referrerDecisionType,
+        referrerOrgType,
+        referredOrgType,
+      );
 
       if (!relatedDecisionType) {
         return invalidDecisionTypeError(res, referrerDecisionType);
       }
 
-      query = prepareCKBSearchQuery(referrerOrganisation, referredOrganisation, relatedDecisionType);
+      query = prepareCKBSearchQuery(
+        referrerOrganisation,
+        referredOrganisation,
+        relatedDecisionType,
+      );
     } else {
       // Check if it is relevant to fetch the CKB related to the submission based on decision type
-      const isCkbRelevant = await isCkbRelevantForDecisionType(referrerDecisionType);
+      const isCkbRelevant =
+        await isCkbRelevantForDecisionType(referrerDecisionType);
       let ckbUri, decisionType;
 
       if (isCkbRelevant) {
@@ -58,7 +69,9 @@ app.get('/search-documents', async function (req, res) {
         ckbUri = await getRelatedToActiveCKB(referredOrganisation);
         // TODO: what if CKB is not correctly set up for this EB (has happened). Provide error message.
         if (BYPASS_HOP_CENTRAAL_BESTUUR) {
-          console.warn(`Skipping extra hop centraal bestuur. This should only be used in development mode.`);
+          console.warn(
+            'Skipping extra hop centraal bestuur. This should only be used in development mode.',
+          );
           ckbUri = undefined;
         }
       }
@@ -67,18 +80,29 @@ app.get('/search-documents', async function (req, res) {
         referredOrgType = await getOrganisationType(ckbUri);
       }
 
-      decisionType = await getReferredDecisionType(referrerDecisionType, referrerOrgType, referredOrgType);
+      decisionType = await getReferredDecisionType(
+        referrerDecisionType,
+        referrerOrgType,
+        referredOrgType,
+      );
 
       if (!decisionType) {
         return invalidDecisionTypeError(res, referrerDecisionType);
       }
 
-      query = prepareQuery(referrerOrganisation, referredOrganisation, ckbUri, decisionType);
+      query = prepareQuery(
+        referrerOrganisation,
+        referredOrganisation,
+        ckbUri,
+        decisionType,
+      );
     }
 
     // execute query
     // TODO: Here we could add a hook to connect to vendor-API if we need to.
-    const triples = (await muQuery(query, { sudo: USE_SUDO_QUERIES }))?.results?.bindings || [];
+    const triples =
+      (await muQuery(query, { sudo: USE_SUDO_QUERIES }))?.results?.bindings ||
+      [];
     return sendTurtleResponse(res, triples);
   } catch (error) {
     console.log(error);
@@ -93,7 +117,8 @@ app.get('/document-information', async function (req, res) {
     const referredOrganisation = await getEenheidForDecision(forDecision);
 
     const isLoggedInAsGemeente = await isGemeente(req.referrerOrganisation);
-    const isSubmissionSentByCKB = await isDecisionTypeFromCKB(referrerDecisionType);
+    const isSubmissionSentByCKB =
+      await isDecisionTypeFromCKB(referrerDecisionType);
 
     const referrerOrgType = await getOrganisationType(req.referrerOrganisation);
     let referredOrgType = await getOrganisationType(referredOrganisation);
@@ -112,35 +137,50 @@ app.get('/document-information', async function (req, res) {
       always be a CKB).
     */
     if (isLoggedInAsGemeente && !isSubmissionSentByCKB) {
-        if (forDecision && !referrerDecisionType) {
+      if (forDecision && !referrerDecisionType) {
         return res.status(400).json({
-          error: `Missing required query parameters. Both "forDecision" and "forDecisionType" are required.`
+          error:
+            'Missing required query parameters. Both "forDecision" and "forDecisionType" are required.',
         });
       }
 
-      const isCkbRelevant = await isCkbRelevantForDecisionType(referrerDecisionType);
+      const isCkbRelevant =
+        await isCkbRelevantForDecisionType(referrerDecisionType);
 
       if (isCkbRelevant) {
         // Figure out whether the administrative unit is related to a CKB or is a CKB itself
         ckbUri = await getRelatedToActiveCKB(referredOrganisation);
 
         if (BYPASS_HOP_CENTRAAL_BESTUUR) {
-          console.warn(`Skipping extra hop centraal bestuur. This should only be used in development mode.`);
+          console.warn(
+            'Skipping extra hop centraal bestuur. This should only be used in development mode.',
+          );
           ckbUri = null;
         }
 
-        if (ckbUri)
-          referredOrgType = await getOrganisationType(ckbUri);
+        if (ckbUri) referredOrgType = await getOrganisationType(ckbUri);
       }
 
-      decisionType = await getReferredDecisionType(referrerDecisionType, referrerOrgType, referredOrgType);
+      decisionType = await getReferredDecisionType(
+        referrerDecisionType,
+        referrerOrgType,
+        referredOrgType,
+      );
     }
 
-    const query = prepareQuery(undefined, referredOrganisation, ckbUri, decisionType, forDecision);
+    const query = prepareQuery(
+      undefined,
+      referredOrganisation,
+      ckbUri,
+      decisionType,
+      forDecision,
+    );
 
     // execute query
     // TODO: Here we could add a hook to connect to vendor-API if we need to.
-    const triples = (await muQuery(query, {sudo: USE_SUDO_QUERIES}))?.results?.bindings || [];
+    const triples =
+      (await muQuery(query, { sudo: USE_SUDO_QUERIES }))?.results?.bindings ||
+      [];
     return sendTurtleResponse(res, triples);
   } catch (error) {
     console.log(error);
