@@ -1,5 +1,5 @@
-import { bestuurseenheidForSession } from './query-utils.js';
-import { getSessionUri } from './utils.js';
+import { bestuurseenheidForSession } from './query-utils';
+import { getSessionUri } from './utils';
 
 /**
  * Looks up the bestuurseenheid attached to the current session and stores in as `referrerOrganisation` on the request object.

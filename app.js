@@ -12,8 +12,8 @@ import {
   prepareCKBSearchQuery,
   USE_SUDO_QUERIES
 } from './query-utils';
-import { referrerOrganisation } from './middlewares.js';
-import { invalidDecisionTypeError, sendTurtleResponse } from './utils.js';
+import { referrerOrganisation } from './middlewares';
+import { invalidDecisionTypeError, sendTurtleResponse } from './utils';
 
 const BYPASS_HOP_CENTRAAL_BESTUUR = process.env.BYPASS_HOP_CENTRAAL_BESTUUR || false;
 
