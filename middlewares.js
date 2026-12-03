@@ -1,5 +1,5 @@
-import { bestuurseenheidForSession } from './query-utils';
-import { getSessionUri } from './utils';
+import * as qu from './query-utils';
+import * as uti from './utils';
 
 /**
  * Looks up the bestuurseenheid attached to the current session and stores in as `referrerOrganisation` on the request object.
@@ -9,7 +9,7 @@ import { getSessionUri } from './utils';
  * @param {*} next
  */
 export async function referrerOrganisation(req, res, next) {
-  const sessionUri = getSessionUri(req);
+  const sessionUri = uti.getSessionUri(req);
 
   if (!sessionUri) {
     return res.status(400).json({
@@ -20,7 +20,7 @@ export async function referrerOrganisation(req, res, next) {
 
   let referrerOrganisation;
   try {
-    referrerOrganisation = await bestuurseenheidForSession(sessionUri);
+    referrerOrganisation = await qu.bestuurseenheidForSession(sessionUri);
   } catch (error) {
     console.log(error);
     return next(error);

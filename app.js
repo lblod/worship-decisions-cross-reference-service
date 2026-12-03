@@ -1,23 +1,11 @@
 import { app } from 'mu';
 import * as mu from 'mu';
-import {
-  getReferredDecisionType,
-  getRelatedToActiveCKB,
-  getEenheidForDecision,
-  getOrganisationType,
-  prepareQuery,
-  isCKB,
-  isGemeente,
-  isDecisionTypeFromCKB,
-  isCkbRelevantForDecisionType,
-  prepareCKBSearchQuery,
-} from './query-utils';
-import { referrerOrganisation } from './middlewares';
-import { invalidDecisionTypeError, sendTurtleResponse } from './utils';
-
+import * as qu from './query-utils';
+import * as mw from './middlewares';
+import * as uti from './utils';
 import * as env from './env';
 
-app.use(referrerOrganisation);
+app.use(mw.referrerOrganisation);
 
 app.get('/hello', function (req, res) {
   res.send(
@@ -27,6 +15,7 @@ app.get('/hello', function (req, res) {
 
 app.get('/search-documents', async function (req, res) {
   try {
+    // TODO: rename these confusing properties in the frontend.
     const referrerDecisionType = req.query.forDecisionType;
     const referredOrganisation = req.query.forEenheid;
 
@@ -38,23 +27,23 @@ app.get('/search-documents', async function (req, res) {
     }
 
     const referrerOrganisation = req.referrerOrganisation;
-    const referrerOrgType = await getOrganisationType(referrerOrganisation);
-    let referredOrgType = await getOrganisationType(referredOrganisation);
+    const referrerOrgType = await qu.getOrganisationType(referrerOrganisation);
+    let referredOrgType = await qu.getOrganisationType(referredOrganisation);
 
     let query;
 
-    if (await isCKB(referrerOrganisation)) {
-      const relatedDecisionType = await getReferredDecisionType(
+    if (await qu.isCKB(referrerOrganisation)) {
+      const relatedDecisionType = await qu.getReferredDecisionType(
         referrerDecisionType,
         referrerOrgType,
         referredOrgType,
       );
 
       if (!relatedDecisionType) {
-        return invalidDecisionTypeError(res, referrerDecisionType);
+        return uti.invalidDecisionTypeError(res, referrerDecisionType);
       }
 
-      query = prepareCKBSearchQuery(
+      query = qu.prepareCKBSearchQuery(
         referrerOrganisation,
         referredOrganisation,
         relatedDecisionType,
@@ -62,12 +51,12 @@ app.get('/search-documents', async function (req, res) {
     } else {
       // Check if it is relevant to fetch the CKB related to the submission based on decision type
       const isCkbRelevant =
-        await isCkbRelevantForDecisionType(referrerDecisionType);
+        await qu.isCkbRelevantForDecisionType(referrerDecisionType);
       let ckbUri, decisionType;
 
       if (isCkbRelevant) {
         // Figure out to what CKB the administrative unit (= the EB) is related to
-        ckbUri = await getRelatedToActiveCKB(referredOrganisation);
+        ckbUri = await qu.getRelatedToActiveCKB(referredOrganisation);
         // TODO: what if CKB is not correctly set up for this EB (has happened). Provide error message.
         if (env.BYPASS_HOP_CENTRAAL_BESTUUR) {
           console.warn(
@@ -78,20 +67,20 @@ app.get('/search-documents', async function (req, res) {
       }
 
       if (ckbUri) {
-        referredOrgType = await getOrganisationType(ckbUri);
+        referredOrgType = await qu.getOrganisationType(ckbUri);
       }
 
-      decisionType = await getReferredDecisionType(
+      decisionType = await qu.getReferredDecisionType(
         referrerDecisionType,
         referrerOrgType,
         referredOrgType,
       );
 
       if (!decisionType) {
-        return invalidDecisionTypeError(res, referrerDecisionType);
+        return uti.invalidDecisionTypeError(res, referrerDecisionType);
       }
 
-      query = prepareQuery(
+      query = qu.prepareQuery(
         referrerOrganisation,
         referredOrganisation,
         ckbUri,
@@ -104,7 +93,7 @@ app.get('/search-documents', async function (req, res) {
     const triples =
       (await mu.query(query, { sudo: env.USE_SUDO_QUERIES }))?.results
         ?.bindings || [];
-    return sendTurtleResponse(res, triples);
+    return uti.sendTurtleResponse(res, triples);
   } catch (error) {
     console.log(error);
     return res.status(500).json({ error: error.message });
@@ -115,14 +104,16 @@ app.get('/document-information', async function (req, res) {
   try {
     const referrerDecisionType = req.query.forDecisionType;
     const forDecision = req.query.forRelatedDecision;
-    const referredOrganisation = await getEenheidForDecision(forDecision);
+    const referredOrganisation = await qu.getEenheidForDecision(forDecision);
 
-    const isLoggedInAsGemeente = await isGemeente(req.referrerOrganisation);
+    const isLoggedInAsGemeente = await qu.isGemeente(req.referrerOrganisation);
     const isSubmissionSentByCKB =
-      await isDecisionTypeFromCKB(referrerDecisionType);
+      await qu.isDecisionTypeFromCKB(referrerDecisionType);
 
-    const referrerOrgType = await getOrganisationType(req.referrerOrganisation);
-    let referredOrgType = await getOrganisationType(referredOrganisation);
+    const referrerOrgType = await qu.getOrganisationType(
+      req.referrerOrganisation,
+    );
+    let referredOrgType = await qu.getOrganisationType(referredOrganisation);
 
     let ckbUri;
     let decisionType;
@@ -146,11 +137,11 @@ app.get('/document-information', async function (req, res) {
       }
 
       const isCkbRelevant =
-        await isCkbRelevantForDecisionType(referrerDecisionType);
+        await qu.isCkbRelevantForDecisionType(referrerDecisionType);
 
       if (isCkbRelevant) {
         // Figure out whether the administrative unit is related to a CKB or is a CKB itself
-        ckbUri = await getRelatedToActiveCKB(referredOrganisation);
+        ckbUri = await qu.getRelatedToActiveCKB(referredOrganisation);
 
         if (env.BYPASS_HOP_CENTRAAL_BESTUUR) {
           console.warn(
@@ -159,17 +150,17 @@ app.get('/document-information', async function (req, res) {
           ckbUri = null;
         }
 
-        if (ckbUri) referredOrgType = await getOrganisationType(ckbUri);
+        if (ckbUri) referredOrgType = await qu.getOrganisationType(ckbUri);
       }
 
-      decisionType = await getReferredDecisionType(
+      decisionType = await qu.getReferredDecisionType(
         referrerDecisionType,
         referrerOrgType,
         referredOrgType,
       );
     }
 
-    const query = prepareQuery(
+    const query = qu.prepareQuery(
       undefined,
       referredOrganisation,
       ckbUri,
@@ -182,7 +173,7 @@ app.get('/document-information', async function (req, res) {
     const triples =
       (await mu.query(query, { sudo: env.USE_SUDO_QUERIES }))?.results
         ?.bindings || [];
-    return sendTurtleResponse(res, triples);
+    return uti.sendTurtleResponse(res, triples);
   } catch (error) {
     console.log(error);
     return res.status(500).json({ error: error.message });

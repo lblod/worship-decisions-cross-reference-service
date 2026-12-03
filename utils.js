@@ -1,4 +1,4 @@
-import { sparqlEscapeUri, sparqlEscapeString } from 'mu';
+import * as mu from 'mu';
 
 export function isInverse(predicate) {
   return predicate && predicate.startsWith('^');
@@ -19,24 +19,24 @@ export function serializeTriple(triple) {
 
 export function serializeTriplePart(triplePart) {
   if (triplePart.type == 'uri' || triplePart.termType == 'NamedNode') {
-    return sparqlEscapeUri(triplePart.value);
+    return mu.sparqlEscapeUri(triplePart.value);
   } else if (
     triplePart.type === 'literal' ||
     triplePart.type === 'typed-literal'
   ) {
     if (triplePart.datatype) {
       // Cast to string, because subtle serialization issues from virtuoso: json -> SELECT vs CONSTRUCT returns different ints formats
-      return `${sparqlEscapeString(String(triplePart.value))}^^${sparqlEscapeUri(triplePart.datatype)}`;
+      return `${mu.sparqlEscapeString(String(triplePart.value))}^^${mu.sparqlEscapeUri(triplePart.datatype)}`;
     } else if (triplePart.lang) {
-      return `${sparqlEscapeString(String(triplePart.value))}@${triplePart.lang}`;
+      return `${mu.sparqlEscapeString(String(triplePart.value))}@${triplePart.lang}`;
     } else {
-      return sparqlEscapeString(String(triplePart.value));
+      return mu.sparqlEscapeString(String(triplePart.value));
     }
   } else {
     console.log(
       `Don't know how to escape type ${triplePart.type}. Will escape as a string.`,
     );
-    return sparqlEscapeString(triplePart.value);
+    return mu.sparqlEscapeString(triplePart.value);
   }
 }
 
