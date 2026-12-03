@@ -1,9 +1,11 @@
-import { sparqlEscapeUri, query as muQuery } from 'mu';
+import { sparqlEscapeUri } from 'mu';
+import * as mu from 'mu';
 import * as env from './env';
 
 export async function bestuurseenheidForSession(sessionUri) {
   const queryStr = `
 
+  let result = await mu.query(queryStr, { sudo: true });
      PREFIX besluit:  <http://data.vlaanderen.be/ns/besluit#>
      PREFIX mu: <http://mu.semte.ch/vocabularies/core/>
      PREFIX ext: <http://mu.semte.ch/vocabularies/ext/>
@@ -17,7 +19,6 @@ export async function bestuurseenheidForSession(sessionUri) {
      LIMIT 1
   `;
 
-  let result = await muQuery(queryStr, { sudo: true });
 
   if (result.results.bindings.length == 1) {
     return result.results.bindings[0].bestuurseenheid.value;
@@ -27,7 +28,7 @@ export async function bestuurseenheidForSession(sessionUri) {
 }
 
 export async function getOrganisationType(organisation) {
-  const response = await muQuery(
+  const response = await mu.query(
     `
     PREFIX besluit: <http://data.vlaanderen.be/ns/besluit#>
     PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
@@ -58,7 +59,7 @@ export async function getRelatedToActiveCKB(eenheidUri) {
     }
     LIMIT 1`;
   const result =
-    (await muQuery(queryStr, { sudo: env.USE_SUDO_QUERIES }))?.results
+    (await mu.query(queryStr, { sudo: env.USE_SUDO_QUERIES }))?.results
       ?.bindings || [];
   return result[0]?.ckb?.value;
 }
@@ -75,7 +76,7 @@ export async function getEenheidForDecision(decisionUri) {
     }
     LIMIT 1`;
   const result =
-    (await muQuery(queryStr, { sudo: env.USE_SUDO_QUERIES }))?.results
+    (await mu.query(queryStr, { sudo: env.USE_SUDO_QUERIES }))?.results
       ?.bindings || [];
   return result[0]?.eenheid?.value;
 }
@@ -85,7 +86,7 @@ export async function getReferredDecisionType(
   referrerOrgType,
   referredOrgType,
 ) {
-  const response = await muQuery(
+  const response = await mu.query(
     `
     PREFIX lblodBesluit: <http://lblod.data.gift/vocabularies/besluit/>
     PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
@@ -112,7 +113,7 @@ export async function getReferredDecisionType(
 }
 
 export async function isCkbRelevantForDecisionType(decisionType) {
-  const response = await muQuery(
+  const response = await mu.query(
     `
     PREFIX lblodBesluit: <http://lblod.data.gift/vocabularies/besluit/>
     PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
@@ -132,7 +133,7 @@ export async function isCkbRelevantForDecisionType(decisionType) {
 }
 
 export async function isDecisionTypeFromCKB(decisionType) {
-  const response = await muQuery(
+  const response = await mu.query(
     `
     PREFIX lblodBesluit: <http://lblod.data.gift/vocabularies/besluit/>
     PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
@@ -353,8 +354,8 @@ export async function isCKB(eenheidUri) {
     ASK {
       ${sparqlEscapeUri(eenheidUri)} a <http://data.lblod.info/vocabularies/erediensten/CentraalBestuurVanDeEredienst> .
     }`;
+  return (await mu.query(queryStr, { sudo: env.USE_SUDO_QUERIES })).boolean;
 
-  return (await muQuery(queryStr, { sudo: env.USE_SUDO_QUERIES })).boolean;
 }
 
 export async function isGemeente(eenheidUri) {
@@ -365,6 +366,6 @@ export async function isGemeente(eenheidUri) {
     ASK {
       ${sparqlEscapeUri(eenheidUri)} besluit:classificatie|org:classification <http://data.vlaanderen.be/id/concept/BestuurseenheidClassificatieCode/5ab0e9b8a3b2ca7c5e000001> .
     }`;
+  return (await mu.query(queryStr, { sudo: env.USE_SUDO_QUERIES })).boolean;
 
-  return (await muQuery(queryStr, { sudo: env.USE_SUDO_QUERIES })).boolean;
 }

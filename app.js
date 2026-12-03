@@ -1,4 +1,5 @@
-import { app, query as muQuery } from 'mu';
+import { app } from 'mu';
+import * as mu from 'mu';
 import {
   getReferredDecisionType,
   getRelatedToActiveCKB,
@@ -101,7 +102,7 @@ app.get('/search-documents', async function (req, res) {
     // execute query
     // TODO: Here we could add a hook to connect to vendor-API if we need to.
     const triples =
-      (await muQuery(query, { sudo: env.USE_SUDO_QUERIES }))?.results
+      (await mu.query(query, { sudo: env.USE_SUDO_QUERIES }))?.results
         ?.bindings || [];
     return sendTurtleResponse(res, triples);
   } catch (error) {
@@ -179,7 +180,7 @@ app.get('/document-information', async function (req, res) {
     // execute query
     // TODO: Here we could add a hook to connect to vendor-API if we need to.
     const triples =
-      (await muQuery(query, { sudo: env.USE_SUDO_QUERIES }))?.results
+      (await mu.query(query, { sudo: env.USE_SUDO_QUERIES }))?.results
         ?.bindings || [];
     return sendTurtleResponse(res, triples);
   } catch (error) {
