@@ -4,21 +4,17 @@ import * as env from './env';
 
 export async function bestuurseenheidForSession(sessionUri) {
   const queryStr = `
+    ${env.SPARQL_PREFIXES}
+    SELECT DISTINCT ?bestuurseenheid ?uuid
+    WHERE {
+      ${sparqlEscapeUri(sessionUri)} ext:sessionGroup ?bestuurseenheid .
+      ?bestuurseenheid
+        rdf:type besluit:Bestuurseenheid ;
+        mu:uuid ?uuid .
+    }
+    LIMIT 1`;
 
   let result = await mu.query(queryStr, { sudo: true });
-     PREFIX besluit:  <http://data.vlaanderen.be/ns/besluit#>
-     PREFIX mu: <http://mu.semte.ch/vocabularies/core/>
-     PREFIX ext: <http://mu.semte.ch/vocabularies/ext/>
-
-     SELECT DISTINCT ?bestuurseenheid ?uuid
-     WHERE {
-       ${sparqlEscapeUri(sessionUri)} ext:sessionGroup ?bestuurseenheid.
-       ?bestuurseenheid a besluit:Bestuurseenheid;
-         mu:uuid ?uuid.
-     }
-     LIMIT 1
-  `;
-
 
   if (result.results.bindings.length == 1) {
     return result.results.bindings[0].bestuurseenheid.value;
@@ -30,17 +26,13 @@ export async function bestuurseenheidForSession(sessionUri) {
 export async function getOrganisationType(organisation) {
   const response = await mu.query(
     `
-    PREFIX besluit: <http://data.vlaanderen.be/ns/besluit#>
-    PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-    PREFIX organisatie: <http://lblod.data.gift/vocabularies/organisatie/>
-
+    ${env.SPARQL_PREFIXES}
     SELECT DISTINCT ?code
     WHERE {
       ${sparqlEscapeUri(organisation)} besluit:classificatie ?code .
       ?code rdf:type organisatie:BestuurseenheidClassificatieCode .
     }
-    LIMIT 1
-  `,
+    LIMIT 1`,
     { sudo: env.USE_SUDO_QUERIES },
   );
 
@@ -51,11 +43,13 @@ export async function getOrganisationType(organisation) {
 
 export async function getRelatedToActiveCKB(eenheidUri) {
   const queryStr = `
-    SELECT DISTINCT ?ckb WHERE {
+    ${env.SPARQL_PREFIXES}
+    SELECT DISTINCT ?ckb
+    WHERE {
       ?ckb
-        <http://www.w3.org/ns/org#hasSubOrganization> ${sparqlEscapeUri(eenheidUri)} ;
-        a <http://data.lblod.info/vocabularies/erediensten/CentraalBestuurVanDeEredienst> ;
-        <http://www.w3.org/ns/regorg#orgStatus> <http://lblod.data.gift/concepts/63cc561de9188d64ba5840a42ae8f0d6> .
+        org:hasSubOrganization ${sparqlEscapeUri(eenheidUri)} ;
+        rdf:type ere:CentraalBestuurVanDeEredienst ;
+        regorg:orgStatus concepts:63cc561de9188d64ba5840a42ae8f0d6 .
     }
     LIMIT 1`;
   const result =
@@ -66,12 +60,11 @@ export async function getRelatedToActiveCKB(eenheidUri) {
 
 export async function getEenheidForDecision(decisionUri) {
   const queryStr = `
-    PREFIX dcterms: <http://purl.org/dc/terms/>
-    PREFIX pav: <http://purl.org/pav/>
-
-    SELECT DISTINCT ?eenheid WHERE {
+    ${env.SPARQL_PREFIXES}
+    SELECT DISTINCT ?eenheid
+    WHERE {
       ?submission
-        dcterms:subject ${sparqlEscapeUri(decisionUri)} ;
+        dct:subject ${sparqlEscapeUri(decisionUri)} ;
         pav:createdBy ?eenheid .
     }
     LIMIT 1`;
@@ -88,12 +81,7 @@ export async function getReferredDecisionType(
 ) {
   const response = await mu.query(
     `
-    PREFIX lblodBesluit: <http://lblod.data.gift/vocabularies/besluit/>
-    PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-    PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-    PREFIX ref: <http://lblod.data.gift/vocabularies/referencing/>
-    PREFIX BestuurseenheidClassificatieCode: <http://data.vlaanderen.be/id/concept/BestuurseenheidClassificatieCode/>
-
+    ${env.SPARQL_PREFIXES}
     SELECT DISTINCT ?referredDecisionType
     WHERE {
       ?rule
@@ -103,8 +91,7 @@ export async function getReferredDecisionType(
         lblodBesluit:decidableBy ${sparqlEscapeUri(referrerOrgType)} ;
         lblodBesluit:referredDecidableBy ${sparqlEscapeUri(referredOrgType)} .
     }
-    LIMIT 1
-  `,
+    LIMIT 1`,
     { sudo: env.USE_SUDO_QUERIES },
   );
   if (response?.results?.bindings?.length) {
@@ -115,12 +102,7 @@ export async function getReferredDecisionType(
 export async function isCkbRelevantForDecisionType(decisionType) {
   const response = await mu.query(
     `
-    PREFIX lblodBesluit: <http://lblod.data.gift/vocabularies/besluit/>
-    PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-    PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-    PREFIX ref: <http://lblod.data.gift/vocabularies/referencing/>
-    PREFIX BestuurseenheidClassificatieCode: <http://data.vlaanderen.be/id/concept/BestuurseenheidClassificatieCode/>
-
+    ${env.SPARQL_PREFIXES}
     ASK {
       ?rule
         rdf:type ref:ReferencingRule ;
@@ -135,12 +117,7 @@ export async function isCkbRelevantForDecisionType(decisionType) {
 export async function isDecisionTypeFromCKB(decisionType) {
   const response = await mu.query(
     `
-    PREFIX lblodBesluit: <http://lblod.data.gift/vocabularies/besluit/>
-    PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-    PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-    PREFIX ref: <http://lblod.data.gift/vocabularies/referencing/>
-    PREFIX BestuurseenheidClassificatieCode: <http://data.vlaanderen.be/id/concept/BestuurseenheidClassificatieCode/>
-
+    ${env.SPARQL_PREFIXES}
     ASK {
       ?rule
         rdf:type ref:ReferencingRule ;
@@ -163,21 +140,7 @@ export function prepareQuery(
 
   if (ckbUri) {
     query = `
-      PREFIX dcterms: <http://purl.org/dc/terms/>
-      PREFIX prov: <http://www.w3.org/ns/prov#>
-      PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
-      PREFIX besluit: <http://data.vlaanderen.be/ns/besluit#>
-      PREFIX mu: <http://mu.semte.ch/vocabularies/core/>
-      PREFIX org: <http://www.w3.org/ns/org#>
-      PREFIX meb: <http://rdf.myexperiment.org/ontologies/base/>
-      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-      PREFIX nmo: <http://www.semanticdesktop.org/ontologies/2007/03/22/nmo#>
-      PREFIX pav: <http://purl.org/pav/>
-      PREFIX formdata: <http://lblod.data.gift/vocabularies/besluit/submission/form-data/>
-      PREFIX ext: <http://mu.semte.ch/vocabularies/ext/>
-      PREFIX ere: <http://data.lblod.info/vocabularies/erediensten/>
-      PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-
+      ${env.SPARQL_PREFIXES}
       CONSTRUCT {
         ?childDecision
           rdf:type ?what ;
@@ -213,10 +176,10 @@ export function prepareQuery(
             mu:uuid ?submissionUuid ;
             prov:generated ?formData .
           ?formData
-            dcterms:type ?besluitType ;
-            dcterms:relation ?childDecision .
+            dct:type ?besluitType ;
+            dct:relation ?childDecision .
           ?childSubmission
-            dcterms:subject ?childDecision ;
+            dct:subject ?childDecision ;
             pav:createdBy ?eredienst ;
             prov:generated ?childFormData .
           ?childFormData ext:decisionType ?childDecisionType .
@@ -230,20 +193,7 @@ export function prepareQuery(
       }`;
   } else {
     query = `
-      PREFIX dcterms: <http://purl.org/dc/terms/>
-      PREFIX prov: <http://www.w3.org/ns/prov#>
-      PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
-      PREFIX besluit: <http://data.vlaanderen.be/ns/besluit#>
-      PREFIX mu: <http://mu.semte.ch/vocabularies/core/>
-      PREFIX org: <http://www.w3.org/ns/org#>
-      PREFIX meb: <http://rdf.myexperiment.org/ontologies/base/>
-      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-      PREFIX nmo: <http://www.semanticdesktop.org/ontologies/2007/03/22/nmo#>
-      PREFIX pav: <http://purl.org/pav/>
-      PREFIX formdata: <http://lblod.data.gift/vocabularies/besluit/submission/form-data/>
-      PREFIX ext: <http://mu.semte.ch/vocabularies/ext/>
-      PREFIX ere: <http://data.lblod.info/vocabularies/erediensten/>
-
+      ${env.SPARQL_PREFIXES}
       CONSTRUCT {
         ?subject a ?what ;
           skos:prefLabel ?displayLabel ;
@@ -269,7 +219,7 @@ export function prepareQuery(
             a meb:Submission ;
             mu:uuid ?submissionUuid ;
             nmo:sentDate ?dateSent ;
-            dcterms:subject ?subject ;
+            dct:subject ?subject ;
             pav:createdBy ?eredienst ;
             prov:generated ?formData .
 
@@ -277,7 +227,7 @@ export function prepareQuery(
 
           ?formData
             formdata:sessionStartedAtTime | ext:sessionStartedAtTime ?sessionStarted ;
-            dcterms:type ?besluitType .
+            dct:type ?besluitType .
 
         ${env.SCOPE_SUBMISSIONS_TO_ONE_GRAPH ? '}' : ''}
 
@@ -294,19 +244,7 @@ export function prepareQuery(
 
 export function prepareCKBSearchQuery(fromEenheid, forEenheid, decisionType) {
   return `
-    PREFIX dcterms: <http://purl.org/dc/terms/>
-    PREFIX prov: <http://www.w3.org/ns/prov#>
-    PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
-    PREFIX besluit: <http://data.vlaanderen.be/ns/besluit#>
-    PREFIX mu: <http://mu.semte.ch/vocabularies/core/>
-    PREFIX org: <http://www.w3.org/ns/org#>
-    PREFIX meb: <http://rdf.myexperiment.org/ontologies/base/>
-    PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-    PREFIX nmo: <http://www.semanticdesktop.org/ontologies/2007/03/22/nmo#>
-    PREFIX pav: <http://purl.org/pav/>
-    PREFIX formdata: <http://lblod.data.gift/vocabularies/besluit/submission/form-data/>
-    PREFIX ext: <http://mu.semte.ch/vocabularies/ext/>
-
+    ${env.SPARQL_PREFIXES}
     CONSTRUCT {
       ?subject a ?what;
         skos:prefLabel ?displayLabel ;
@@ -330,7 +268,7 @@ export function prepareCKBSearchQuery(fromEenheid, forEenheid, decisionType) {
           a meb:Submission ;
           mu:uuid ?submissionUuid ;
           nmo:sentDate ?dateSent ;
-          dcterms:subject ?subject ;
+          dct:subject ?subject ;
           pav:createdBy ?forEenheid ;
           prov:generated ?formData .
 
@@ -338,7 +276,7 @@ export function prepareCKBSearchQuery(fromEenheid, forEenheid, decisionType) {
 
         ?formData
           formdata:sessionStartedAtTime | ext:sessionStartedAtTime ?sessionStarted ;
-          dcterms:type ?besluitType .
+          dct:type ?besluitType .
 
        ${env.SCOPE_SUBMISSIONS_TO_ONE_GRAPH ? '}' : ''}
 
@@ -351,21 +289,20 @@ export function prepareCKBSearchQuery(fromEenheid, forEenheid, decisionType) {
 
 export async function isCKB(eenheidUri) {
   const queryStr = `
+    ${env.SPARQL_PREFIXES}
     ASK {
-      ${sparqlEscapeUri(eenheidUri)} a <http://data.lblod.info/vocabularies/erediensten/CentraalBestuurVanDeEredienst> .
+      ${sparqlEscapeUri(eenheidUri)} rdf:type ere:CentraalBestuurVanDeEredienst .
     }`;
   return (await mu.query(queryStr, { sudo: env.USE_SUDO_QUERIES })).boolean;
-
 }
 
 export async function isGemeente(eenheidUri) {
   const queryStr = `
-    PREFIX besluit: <http://data.vlaanderen.be/ns/besluit#>
-    PREFIX org: <http://www.w3.org/ns/org#>
-
+    ${env.SPARQL_PREFIXES}
     ASK {
-      ${sparqlEscapeUri(eenheidUri)} besluit:classificatie|org:classification <http://data.vlaanderen.be/id/concept/BestuurseenheidClassificatieCode/5ab0e9b8a3b2ca7c5e000001> .
+      ${sparqlEscapeUri(eenheidUri)}
+        besluit:classificatie | org:classification
+          BestuurseenheidClassificatieCode:5ab0e9b8a3b2ca7c5e000001 .
     }`;
   return (await mu.query(queryStr, { sudo: env.USE_SUDO_QUERIES })).boolean;
-
 }

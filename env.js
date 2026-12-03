@@ -49,10 +49,24 @@ const PREFIXES = {
   rdfs: 'http://www.w3.org/2000/01/rdf-schema#',
   xsd: 'http://www.w3.org/2001/XMLSchema#',
   mu: 'http://mu.semte.ch/vocabularies/core/',
-  foaf: 'http://xmlns.com/foaf/0.1/',
   pav: 'http://purl.org/pav/',
   dct: 'http://purl.org/dc/terms/',
-  schema: 'http://schema.org/',
+  org: 'http://www.w3.org/ns/org#',
+  regorg: 'http://www.w3.org/ns/regorg#',
+  concepts: 'http://lblod.data.gift/concepts/',
+  ere: 'http://data.lblod.info/vocabularies/erediensten/',
+  besluit: 'http://data.vlaanderen.be/ns/besluit#',
+  ext: 'http://mu.semte.ch/vocabularies/ext/',
+  organisatie: 'http://lblod.data.gift/vocabularies/organisatie/',
+  lblodBesluit: 'http://lblod.data.gift/vocabularies/besluit/',
+  ref: 'http://lblod.data.gift/vocabularies/referencing/',
+  prov: 'http://www.w3.org/ns/prov#',
+  skos: 'http://www.w3.org/2004/02/skos/core#',
+  meb: 'http://rdf.myexperiment.org/ontologies/base/',
+  nmo: 'http://www.semanticdesktop.org/ontologies/2007/03/22/nmo#',
+  formdata: 'http://lblod.data.gift/vocabularies/besluit/submission/form-data/',
+  BestuurseenheidClassificatieCode:
+    'http://data.vlaanderen.be/id/concept/BestuurseenheidClassificatieCode/',
 };
 
 // const BASE = {
