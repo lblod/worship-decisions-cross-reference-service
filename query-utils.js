@@ -1,14 +1,5 @@
 import { sparqlEscapeUri, query as muQuery } from 'mu';
-
-const WORSHIP_DECISIONS_BASE_URL =
-  process.env.WORSHIP_DECISIONS_BASE_URL ||
-  'https://databankerediensten.lokaalbestuur.vlaanderen.be/search/submissions/';
-
-const SCOPE_SUBMISSIONS_TO_ONE_GRAPH =
-  process.env.SCOPE_SUBMISSIONS_TO_ONE_GRAPH == 'true' ? true : false;
-
-export const USE_SUDO_QUERIES =
-  (process.env.USE_SUDO_QUERIES || 'true') === 'true';
+import * as env from './env';
 
 export async function bestuurseenheidForSession(sessionUri) {
   const queryStr = `
@@ -49,7 +40,7 @@ export async function getOrganisationType(organisation) {
     }
     LIMIT 1
   `,
-    { sudo: USE_SUDO_QUERIES },
+    { sudo: env.USE_SUDO_QUERIES },
   );
 
   if (response?.results?.bindings?.length) {
@@ -67,8 +58,8 @@ export async function getRelatedToActiveCKB(eenheidUri) {
     }
     LIMIT 1`;
   const result =
-    (await muQuery(queryStr, { sudo: USE_SUDO_QUERIES }))?.results?.bindings ||
-    [];
+    (await muQuery(queryStr, { sudo: env.USE_SUDO_QUERIES }))?.results
+      ?.bindings || [];
   return result[0]?.ckb?.value;
 }
 
@@ -84,8 +75,8 @@ export async function getEenheidForDecision(decisionUri) {
     }
     LIMIT 1`;
   const result =
-    (await muQuery(queryStr, { sudo: USE_SUDO_QUERIES }))?.results?.bindings ||
-    [];
+    (await muQuery(queryStr, { sudo: env.USE_SUDO_QUERIES }))?.results
+      ?.bindings || [];
   return result[0]?.eenheid?.value;
 }
 
@@ -113,7 +104,7 @@ export async function getReferredDecisionType(
     }
     LIMIT 1
   `,
-    { sudo: USE_SUDO_QUERIES },
+    { sudo: env.USE_SUDO_QUERIES },
   );
   if (response?.results?.bindings?.length) {
     return response.results.bindings[0].referredDecisionType.value;
@@ -135,7 +126,7 @@ export async function isCkbRelevantForDecisionType(decisionType) {
         rdfs:domain ${sparqlEscapeUri(decisionType)} ;
         lblodBesluit:referredDecidableBy BestuurseenheidClassificatieCode:f9cac08a-13c1-49da-9bcb-f650b0604054 .
     }`,
-    { sudo: USE_SUDO_QUERIES },
+    { sudo: env.USE_SUDO_QUERIES },
   );
   return response.boolean;
 }
@@ -155,7 +146,7 @@ export async function isDecisionTypeFromCKB(decisionType) {
         rdfs:domain ${sparqlEscapeUri(decisionType)} ;
         lblodBesluit:decidableBy BestuurseenheidClassificatieCode:f9cac08a-13c1-49da-9bcb-f650b0604054 .
     }`,
-    { sudo: USE_SUDO_QUERIES },
+    { sudo: env.USE_SUDO_QUERIES },
   );
   return response.boolean;
 }
@@ -213,7 +204,7 @@ export function prepareQuery(
         ?besluitType skos:prefLabel ?besluitTypeLabel.
         ?childDecisionType skos:prefLabel ?childDecisionTypeLabel .
 
-        ${SCOPE_SUBMISSIONS_TO_ONE_GRAPH ? 'GRAPH ?g {' : ''}
+        ${env.SCOPE_SUBMISSIONS_TO_ONE_GRAPH ? 'GRAPH ?g {' : ''}
           ?submission
             a meb:Submission ;
             pav:createdBy ?ckb ;
@@ -229,10 +220,10 @@ export function prepareQuery(
             prov:generated ?childFormData .
           ?childFormData ext:decisionType ?childDecisionType .
           ?childDecision a ?what .
-        ${SCOPE_SUBMISSIONS_TO_ONE_GRAPH ? '}' : ''}
+        ${env.SCOPE_SUBMISSIONS_TO_ONE_GRAPH ? '}' : ''}
 
         BIND(CONCAT(?ckbLabel, " namens ", ?eredienstLabel) as ?niceIngezondenDoor)
-        BIND(IRI(CONCAT("${WORSHIP_DECISIONS_BASE_URL}", STR(?submissionUuid))) as ?seeAlsoUrl)
+        BIND(IRI(CONCAT("${env.WORSHIP_DECISIONS_BASE_URL}", STR(?submissionUuid))) as ?seeAlsoUrl)
         BIND(STRBEFORE(STR(?dateSent), "T") AS ?niceDateSent)
         BIND(CONCAT(?childDecisionTypeLabel, " van ", ?eredienstLabel, " gebundeld en verstuurd door ", ?ckbLabel, " op ", ?niceDateSent) as ?displayLabel)
       }`;
@@ -271,7 +262,7 @@ export function prepareQuery(
         ?eenheid ere:betrokkenBestuur ?betrokkenBestuur .
         ?eredienst skos:prefLabel ?eredienstLabel .
 
-        ${SCOPE_SUBMISSIONS_TO_ONE_GRAPH ? 'GRAPH ?g {' : ''}
+        ${env.SCOPE_SUBMISSIONS_TO_ONE_GRAPH ? 'GRAPH ?g {' : ''}
 
           ?submission
             a meb:Submission ;
@@ -287,11 +278,11 @@ export function prepareQuery(
             formdata:sessionStartedAtTime | ext:sessionStartedAtTime ?sessionStarted ;
             dcterms:type ?besluitType .
 
-        ${SCOPE_SUBMISSIONS_TO_ONE_GRAPH ? '}' : ''}
+        ${env.SCOPE_SUBMISSIONS_TO_ONE_GRAPH ? '}' : ''}
 
         ?besluitType skos:prefLabel ?besluitTypeLabel .
 
-        BIND(IRI(CONCAT("${WORSHIP_DECISIONS_BASE_URL}", STR(?submissionUuid))) as ?seeAlsoUrl)
+        BIND(IRI(CONCAT("${env.WORSHIP_DECISIONS_BASE_URL}", STR(?submissionUuid))) as ?seeAlsoUrl)
         BIND(STRBEFORE(STR(?dateSent), "T") AS ?niceDateSent)
         BIND(STRBEFORE(STR(?sessionStarted), "T") AS ?niceSessionStarted)
         BIND(CONCAT(?besluitTypeLabel, " verstuurd op ", ?niceDateSent, " voor zittingsdatum ", ?niceSessionStarted) as ?displayLabel)
@@ -332,7 +323,7 @@ export function prepareCKBSearchQuery(fromEenheid, forEenheid, decisionType) {
       ?forEenheid skos:prefLabel ?eredienstLabel .
       ?besluitType skos:prefLabel ?besluitTypeLabel .
 
-      ${SCOPE_SUBMISSIONS_TO_ONE_GRAPH ? 'GRAPH ?g {' : ''}
+      ${env.SCOPE_SUBMISSIONS_TO_ONE_GRAPH ? 'GRAPH ?g {' : ''}
 
         ?submission
           a meb:Submission ;
@@ -348,9 +339,9 @@ export function prepareCKBSearchQuery(fromEenheid, forEenheid, decisionType) {
           formdata:sessionStartedAtTime | ext:sessionStartedAtTime ?sessionStarted ;
           dcterms:type ?besluitType .
 
-       ${SCOPE_SUBMISSIONS_TO_ONE_GRAPH ? '}' : ''}
+       ${env.SCOPE_SUBMISSIONS_TO_ONE_GRAPH ? '}' : ''}
 
-      BIND(IRI(CONCAT("${WORSHIP_DECISIONS_BASE_URL}", STR(?submissionUuid))) as ?seeAlsoUrl)
+      BIND(IRI(CONCAT("${env.WORSHIP_DECISIONS_BASE_URL}", STR(?submissionUuid))) as ?seeAlsoUrl)
       BIND(STRBEFORE(STR(?dateSent), "T") AS ?niceDateSent)
       BIND(STRBEFORE(STR(?sessionStarted), "T") AS ?niceSessionStarted)
       BIND(CONCAT(?besluitTypeLabel, " verstuurd op ", ?niceDateSent, " voor zittingsdatum ", ?niceSessionStarted) as ?displayLabel)
@@ -363,7 +354,7 @@ export async function isCKB(eenheidUri) {
       ${sparqlEscapeUri(eenheidUri)} a <http://data.lblod.info/vocabularies/erediensten/CentraalBestuurVanDeEredienst> .
     }`;
 
-  return (await muQuery(queryStr, { sudo: USE_SUDO_QUERIES })).boolean;
+  return (await muQuery(queryStr, { sudo: env.USE_SUDO_QUERIES })).boolean;
 }
 
 export async function isGemeente(eenheidUri) {
@@ -375,5 +366,5 @@ export async function isGemeente(eenheidUri) {
       ${sparqlEscapeUri(eenheidUri)} besluit:classificatie|org:classification <http://data.vlaanderen.be/id/concept/BestuurseenheidClassificatieCode/5ab0e9b8a3b2ca7c5e000001> .
     }`;
 
-  return (await muQuery(queryStr, { sudo: USE_SUDO_QUERIES })).boolean;
+  return (await muQuery(queryStr, { sudo: env.USE_SUDO_QUERIES })).boolean;
 }

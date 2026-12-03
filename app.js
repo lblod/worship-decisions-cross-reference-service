@@ -10,18 +10,18 @@ import {
   isDecisionTypeFromCKB,
   isCkbRelevantForDecisionType,
   prepareCKBSearchQuery,
-  USE_SUDO_QUERIES,
 } from './query-utils';
 import { referrerOrganisation } from './middlewares';
 import { invalidDecisionTypeError, sendTurtleResponse } from './utils';
 
-const BYPASS_HOP_CENTRAAL_BESTUUR =
-  process.env.BYPASS_HOP_CENTRAAL_BESTUUR || false;
+import * as env from './env';
 
 app.use(referrerOrganisation);
 
 app.get('/hello', function (req, res) {
-  res.send('Hello from worship-decisions-cross-reference-service');
+  res.send(
+    `Hello from worship-decisions-cross-reference-service (${env.CREATOR})`,
+  );
 });
 
 app.get('/search-documents', async function (req, res) {
@@ -32,7 +32,7 @@ app.get('/search-documents', async function (req, res) {
     if (!referrerDecisionType || !referredOrganisation) {
       return res.status(400).json({
         error:
-          'Missing required query parameters. Please provide \'forDecisionType\' and \'forEenheid\'.',
+          'Missing required query parameters. Please provide "forDecisionType" and "forEenheid".',
       });
     }
 
@@ -68,7 +68,7 @@ app.get('/search-documents', async function (req, res) {
         // Figure out to what CKB the administrative unit (= the EB) is related to
         ckbUri = await getRelatedToActiveCKB(referredOrganisation);
         // TODO: what if CKB is not correctly set up for this EB (has happened). Provide error message.
-        if (BYPASS_HOP_CENTRAAL_BESTUUR) {
+        if (env.BYPASS_HOP_CENTRAAL_BESTUUR) {
           console.warn(
             'Skipping extra hop centraal bestuur. This should only be used in development mode.',
           );
@@ -101,8 +101,8 @@ app.get('/search-documents', async function (req, res) {
     // execute query
     // TODO: Here we could add a hook to connect to vendor-API if we need to.
     const triples =
-      (await muQuery(query, { sudo: USE_SUDO_QUERIES }))?.results?.bindings ||
-      [];
+      (await muQuery(query, { sudo: env.USE_SUDO_QUERIES }))?.results
+        ?.bindings || [];
     return sendTurtleResponse(res, triples);
   } catch (error) {
     console.log(error);
@@ -151,7 +151,7 @@ app.get('/document-information', async function (req, res) {
         // Figure out whether the administrative unit is related to a CKB or is a CKB itself
         ckbUri = await getRelatedToActiveCKB(referredOrganisation);
 
-        if (BYPASS_HOP_CENTRAAL_BESTUUR) {
+        if (env.BYPASS_HOP_CENTRAAL_BESTUUR) {
           console.warn(
             'Skipping extra hop centraal bestuur. This should only be used in development mode.',
           );
@@ -179,8 +179,8 @@ app.get('/document-information', async function (req, res) {
     // execute query
     // TODO: Here we could add a hook to connect to vendor-API if we need to.
     const triples =
-      (await muQuery(query, { sudo: USE_SUDO_QUERIES }))?.results?.bindings ||
-      [];
+      (await muQuery(query, { sudo: env.USE_SUDO_QUERIES }))?.results
+        ?.bindings || [];
     return sendTurtleResponse(res, triples);
   } catch (error) {
     console.log(error);
