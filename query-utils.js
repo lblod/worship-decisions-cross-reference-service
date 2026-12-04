@@ -47,20 +47,31 @@ export async function getOrganisationType(organisation) {
   return parsedResults[0]?.code;
 }
 
-export async function getRelatedToActiveCKB(eenheid) {
+export async function getRelatedCKB(eenheid) {
   const queryStr = `
     ${env.SPARQL_PREFIXES}
     SELECT DISTINCT ?ckb
     WHERE {
       ?ckb
         org:hasSubOrganization ${rst.termToString(eenheid)} ;
-        rdf:type ere:CentraalBestuurVanDeEredienst ;
-        regorg:orgStatus concepts:63cc561de9188d64ba5840a42ae8f0d6 .
+        rdf:type ere:CentraalBestuurVanDeEredienst .
     }
     LIMIT 1`;
   const response = await mu.query(queryStr, { sudo: env.USE_SUDO_QUERIES });
   const parsedResults = sparqlJsonParser.parseJsonResults(response);
   return parsedResults[0]?.ckb;
+}
+
+export async function isCKBActive(ckb) {
+  const queryStr = `
+    ${env.SPARQL_PREFIXES}
+    ASK {
+      ${rst.termToString(ckb)}
+        rdf:type ere:CentraalBestuurVanDeEredienst ;
+        regorg:orgStatus concepts:63cc561de9188d64ba5840a42ae8f0d6 .
+    }`;
+  const response = await mu.query(queryStr, { sudo: env.USE_SUDO_QUERIES });
+  return sparqlJsonParser.parseJsonBoolean(response);
 }
 
 export async function getEenheidForDecision(decision) {

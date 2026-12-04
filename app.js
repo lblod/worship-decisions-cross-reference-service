@@ -61,7 +61,12 @@ app.get('/search-documents', async function (req, res) {
 
     if (isCkbRelevant) {
       // Figure out to what CKB the administrative unit (= the EB) is related to
-      ckb = await qu.getRelatedToActiveCKB(referredOrganisation);
+      ckb = await qu.getRelatedCKB(referredOrganisation);
+      const isCKBActive = await qu.isCKBActive(ckb);
+      if (!isCKBActive)
+        throw new Error(
+          `CKB ${rst.termToString(ckb)} is not active so no documents can be referred from it.`,
+        );
       // TODO: re-implement the BYPASS
       // if (env.BYPASS_HOP_CENTRAAL_BESTUUR) {
       //   console.warn(
@@ -169,7 +174,12 @@ app.get('/document-information', async function (req, res) {
 
     if (isCkbRelevant) {
       // Figure out to what CKB the administrative unit (= the EB) is related to
-      const ckb = await qu.getRelatedToActiveCKB(referredOrganisation);
+      const ckb = await qu.getRelatedCKB(referredOrganisation);
+      const isCKBActive = await qu.isCKBActive(ckb);
+      if (!isCKBActive)
+        throw new Error(
+          `CKB ${rst.termToString(ckb)} is not active so no documents can be referred from it.`,
+        );
       // TODO: re-implement the BYPASS
       // if (env.BYPASS_HOP_CENTRAAL_BESTUUR) {
       //   console.warn(
