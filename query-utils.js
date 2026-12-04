@@ -186,8 +186,8 @@ export async function searchDocumentsWithCKB(
   const query = `
     ${env.SPARQL_PREFIXES}
     CONSTRUCT {
-      ?childDecision
-        rdf:type ?what ;
+      ?referredDecision
+        rdf:type ?submissionDocumentType ;
         skos:prefLabel ?displayLabel ;
         pav:createdBy ?eredienst ;
         nmo:sentDate ?dateSent ;
@@ -195,39 +195,39 @@ export async function searchDocumentsWithCKB(
       ?eredienst skos:prefLabel ?niceIngezondenDoor .
     }
     WHERE {
-      ${referrerOrganisation ? `VALUES ?eenheid { ${rst.termToString(referrerOrganisation)} }` : ''}
-      ${referredOrganisation ? `VALUES ?eredienst { ${rst.termToString(referredOrganisation)} }` : ''}
+      VALUES ?eenheid { ${rst.termToString(referrerOrganisation)} }
+      VALUES ?eredienst { ${rst.termToString(referredOrganisation)} }
+      VALUES ?ckb { ${rst.termToString(ckb)} }
       ${ckbDecisionType ? `VALUES ?besluitType { ${rst.termToString(ckbDecisionType)} }` : ''}
-      ${referredDecision ? `VALUES ?childDecision { ${rst.termToString(referredDecision)} }` : ''}
-      ${ckb ? `VALUES ?ckb { ${rst.termToString(ckb)} }` : ''}
+      ${referredDecision ? `VALUES ?referredDecision { ${rst.termToString(referredDecision)} }` : ''}
 
-      ?eredienst skos:prefLabel ?eredienstLabel.
-      ?ckb skos:prefLabel ?ckbLabel.
-      ?besluitType skos:prefLabel ?besluitTypeLabel.
-      ?childDecisionType skos:prefLabel ?childDecisionTypeLabel .
+      ?eredienst skos:prefLabel ?eredienstLabel .
+      ?ckb skos:prefLabel ?ckbLabel .
+      ?besluitType skos:prefLabel ?besluitTypeLabel .
+      ?referredDecisionType skos:prefLabel ?referredDecisionTypeLabel .
 
       ${env.SCOPE_SUBMISSIONS_TO_ONE_GRAPH ? 'GRAPH ?g {' : ''}
         ?submission
-          a meb:Submission ;
+          rdf:type meb:Submission ;
           pav:createdBy ?ckb ;
           nmo:sentDate ?dateSent ;
           mu:uuid ?submissionUuid ;
           prov:generated ?formData .
         ?formData
           dct:type ?besluitType ;
-          dct:relation ?childDecision .
-        ?childSubmission
-          dct:subject ?childDecision ;
+          dct:relation ?referredDecision .
+        ?referredSubmission
+          dct:subject ?referredDecision ;
           pav:createdBy ?eredienst ;
-          prov:generated ?childFormData .
-        ?childFormData ext:decisionType ?childDecisionType .
-        ?childDecision a ?what .
+          prov:generated ?referredFormData .
+        ?referredFormData ext:decisionType ?referredDecisionType .
+        ?referredDecision rdf:type ?submissionDocumentType .
       ${env.SCOPE_SUBMISSIONS_TO_ONE_GRAPH ? '}' : ''}
 
       BIND(CONCAT(?ckbLabel, " namens ", ?eredienstLabel) as ?niceIngezondenDoor)
       BIND(IRI(CONCAT("${env.WORSHIP_DECISIONS_BASE_URL}", STR(?submissionUuid))) as ?seeAlsoUrl)
       BIND(STRBEFORE(STR(?dateSent), "T") AS ?niceDateSent)
-      BIND(CONCAT(?childDecisionTypeLabel, " van ", ?eredienstLabel, " gebundeld en verstuurd door ", ?ckbLabel, " op ", ?niceDateSent) as ?displayLabel)
+      BIND(CONCAT(?referredDecisionTypeLabel, " van ", ?eredienstLabel, " gebundeld en verstuurd door ", ?ckbLabel, " op ", ?niceDateSent) as ?displayLabel)
     }`;
 
   const response = await mu.query(query, { sudo: env.USE_SUDO_QUERIES });
@@ -250,7 +250,8 @@ export async function searchDocuments(
   const query = `
     ${env.SPARQL_PREFIXES}
     CONSTRUCT {
-      ?subject a ?what ;
+      ?submissionDocument
+        rdf:type ?submissionDocumentType ;
         skos:prefLabel ?displayLabel ;
         nmo:sentDate ?dateSent ;
         formdata:sessionStartedAtTime ?sessionStarted ;
@@ -258,30 +259,28 @@ export async function searchDocuments(
         rdfs:seeAlso ?seeAlsoUrl .
       ?referredOrganisation skos:prefLabel ?eredienstLabel .
     } WHERE {
-      ${referrerOrganisation ? `VALUES ?referrerOrganisation { ${rst.termToString(referrerOrganisation)} }` : ''}
-      ${referredOrganisation ? `VALUES ?referredOrganisation { ${rst.termToString(referredOrganisation)} }` : ''}
+      VALUES ?referrerOrganisation { ${rst.termToString(referrerOrganisation)} }
+      VALUES ?referredOrganisation { ${rst.termToString(referredOrganisation)} }
       ${referredDecisionType ? `VALUES ?besluitType { ${rst.termToString(referredDecisionType)} }` : ''}
-      ${referredDecision ? `VALUES ?subject { ${rst.termToString(referredDecision)} }` : ''}
+      ${referredDecision ? `VALUES ?submissionDocument { ${rst.termToString(referredDecision)} }` : ''}
 
       ?referredOrganisation skos:prefLabel ?eredienstLabel .
       ?besluitType skos:prefLabel ?besluitTypeLabel .
 
       ${env.SCOPE_SUBMISSIONS_TO_ONE_GRAPH ? 'GRAPH ?g {' : ''}
-
         ?submission
-          a meb:Submission ;
+          rdf:type meb:Submission ;
           mu:uuid ?submissionUuid ;
           nmo:sentDate ?dateSent ;
-          dct:subject ?subject ;
+          dct:subject ?submissionDocument ;
           pav:createdBy ?referredOrganisation ;
           prov:generated ?formData .
 
-        ?subject a ?what .
+        ?submissionDocument rdf:type ?submissionDocumentType .
 
         ?formData
           formdata:sessionStartedAtTime | ext:sessionStartedAtTime ?sessionStarted ;
           dct:type ?besluitType .
-
        ${env.SCOPE_SUBMISSIONS_TO_ONE_GRAPH ? '}' : ''}
 
       BIND(IRI(CONCAT("${env.WORSHIP_DECISIONS_BASE_URL}", STR(?submissionUuid))) as ?seeAlsoUrl)
