@@ -44,7 +44,15 @@ app.get('/search-documents', async function (req, res) {
         });
       }
 
-      query = qu.prepareCKBSearchQuery(
+      const isVerifiedCKB = await qu.verifyCKBToEB(
+        referrerOrganisation,
+        referredOrganisation,
+      );
+      if (!isVerifiedCKB)
+        throw new Error(
+          `CKB ${rst.termToString(referrerOrganisation)} is not allowed to refer to documents of worship organisation ${rst.termToString(referredOrganisation)}.`,
+        );
+      query = qu.prepareQueryWithoutCKB(
         referrerOrganisation, // CKB
         referredOrganisation, // EB
         referredDecisionType, // EB Decision Type
@@ -78,6 +86,16 @@ app.get('/search-documents', async function (req, res) {
             error: `No related document/decisionType found ${rst.termToString(referrerDecisionType)}. Aborting`,
           });
         }
+
+        const isVerifiedOrgCKBToEB = await qu.verifyOrganisationToEBWithCKB(
+          referrerOrganisation,
+          ckb,
+          referredOrganisation,
+        );
+        if (!isVerifiedOrgCKBToEB)
+          throw new Error(
+            `Organisatian ${rst.termToString(referrerOrganisation)} is not allowed to refer to documents of worship organisation ${rst.termToString(referredOrganisation)}, via CKB ${rst.termToString(ckb)}.`,
+          );
         query = qu.prepareQueryWithCKB(
           referrerOrganisation, // Gemeente
           referredOrganisation, // EB
@@ -90,6 +108,14 @@ app.get('/search-documents', async function (req, res) {
           referrerOrgType,
           referredOrgType,
         );
+        const isVerifiedOrgToEB = await qu.verifyOrganisationToEBWithoutCKB(
+          referrerOrganisation,
+          referredOrganisation,
+        );
+        if (!isVerifiedOrgToEB)
+          throw new Error(
+            `Organization ${rst.termToString(referrerOrganisation)} is not allowed to refer to documents of worship organisation ${rst.termToString(referredOrganisation)}.`,
+          );
         query = qu.prepareQueryWithoutCKB(
           referrerOrganisation, // Gemeente
           referredOrganisation, // EB
@@ -139,7 +165,15 @@ app.get('/document-information', async function (req, res) {
     let query;
 
     if (await qu.isCKB(referrerOrganisation)) {
-      query = qu.prepareCKBSearchQuery(
+      const isVerifiedCKB = await qu.verifyCKBToEB(
+        referrerOrganisation,
+        referredOrganisation,
+      );
+      if (!isVerifiedCKB)
+        throw new Error(
+          `CKB ${rst.termToString(referrerOrganisation)} is not allowed to refer to documents of worship organisation ${rst.termToString(referredOrganisation)}.`,
+        );
+      query = qu.prepareQueryWithoutCKB(
         referrerOrganisation, // CKB
         referredOrganisation, // EB
         undefined, // EB Decision Type
@@ -159,6 +193,15 @@ app.get('/document-information', async function (req, res) {
         //   );
         //   ckb = undefined;
         // }
+        const isVerifiedOrgCKBToEB = await qu.verifyOrganisationToEBWithCKB(
+          referrerOrganisation,
+          ckb,
+          referredOrganisation,
+        );
+        if (!isVerifiedOrgCKBToEB)
+          throw new Error(
+            `Organisatian ${rst.termToString(referrerOrganisation)} is not allowed to refer to documents of worship organisation ${rst.termToString(referredOrganisation)}, via CKB ${rst.termToString(ckb)}.`,
+          );
         query = qu.prepareQueryWithCKB(
           referrerOrganisation, // Gemeente
           referredOrganisation, // EB
@@ -167,6 +210,14 @@ app.get('/document-information', async function (req, res) {
           referredDecision, // EB Decision Type
         );
       } else {
+        const isVerifiedOrgToEB = await qu.verifyOrganisationToEBWithoutCKB(
+          referrerOrganisation,
+          referredOrganisation,
+        );
+        if (!isVerifiedOrgToEB)
+          throw new Error(
+            `Organization ${rst.termToString(referrerOrganisation)} is not allowed to refer to documents of worship organisation ${rst.termToString(referredOrganisation)}.`,
+          );
         query = qu.prepareQueryWithoutCKB(
           referrerOrganisation, // Gemeente
           referredOrganisation, // EB
