@@ -2,8 +2,12 @@ import { app } from 'mu';
 import * as mu from 'mu';
 import * as qu from './query-utils';
 import * as mw from './middlewares';
-import * as uti from './utils';
 import * as env from './env';
+import * as rst from 'rdf-string-ttl';
+import * as N3 from 'n3';
+const { namedNode } = N3.DataFactory;
+import * as sjp from 'sparqljson-parse';
+const sparqlJsonParser = new sjp.SparqlJsonParser();
 
 app.use(mw.referrerOrganisation);
 
@@ -16,15 +20,16 @@ app.get('/hello', function (req, res) {
 app.get('/search-documents', async function (req, res) {
   try {
     // TODO: rename these confusing properties in the frontend.
-    const referrerDecisionType = req.query.forDecisionType;
-    const referredOrganisation = req.query.forEenheid;
-
+    let referrerDecisionType = req.query.forDecisionType;
+    let referredOrganisation = req.query.forEenheid;
     if (!referrerDecisionType || !referredOrganisation) {
       return res.status(400).json({
         error:
           'Missing required query parameters. Please provide "forDecisionType" and "forEenheid".',
       });
     }
+    referrerDecisionType = namedNode(referrerDecisionType);
+    referredOrganisation = namedNode(referredOrganisation);
 
     const referrerOrganisation = req.referrerOrganisation;
     const referrerOrgType = await qu.getOrganisationType(referrerOrganisation);
@@ -33,14 +38,16 @@ app.get('/search-documents', async function (req, res) {
     let query;
 
     if (await qu.isCKB(referrerOrganisation)) {
-      const relatedDecisionType = await qu.getReferredDecisionType(
+      const referredDecisionType = await qu.getReferredDecisionType(
         referrerDecisionType,
         referrerOrgType,
         referredOrgType,
       );
 
-      if (!relatedDecisionType) {
-        return uti.invalidDecisionTypeError(res, referrerDecisionType);
+      if (!referredDecisionType) {
+        return res.status(400).json({
+          error: `No related document/decisionType found ${rst.termToString(referrerDecisionType)}. Aborting`,
+        });
       }
 
       query = qu.prepareCKBSearchQuery(
@@ -90,10 +97,22 @@ app.get('/search-documents', async function (req, res) {
 
     // execute query
     // TODO: Here we could add a hook to connect to vendor-API if we need to.
-    const triples =
-      (await mu.query(query, { sudo: env.USE_SUDO_QUERIES }))?.results
-        ?.bindings || [];
-    return uti.sendTurtleResponse(res, triples);
+    const response = await mu.query(query, { sudo: env.USE_SUDO_QUERIES });
+    const parsedResults = sparqlJsonParser.parseJsonResults(response);
+    const tripleWriter = new N3.Writer();
+    // .s, .p, and .o because that is how CONSTRUCT queries deliver the
+    // properties.
+    parsedResults.forEach((triple) => {
+      tripleWriter.addQuad(triple.s, triple.p, triple.o);
+    });
+    const triples = await new Promise((resolve, reject) => {
+      tripleWriter.end((err, result) => {
+        if (err) reject(err);
+        resolve(result);
+      });
+    });
+    res.set('Content-Type', 'text/turtle');
+    res.send(triples);
   } catch (error) {
     console.log(error);
     return res.status(500).json({ error: error.message });
@@ -116,7 +135,7 @@ app.get('/document-information', async function (req, res) {
     let referredOrgType = await qu.getOrganisationType(referredOrganisation);
 
     let ckbUri;
-    let decisionType;
+    let referredDecisionType;
 
     /*
       When logged in as a municipality and opening a submission sent by that
@@ -153,7 +172,7 @@ app.get('/document-information', async function (req, res) {
         if (ckbUri) referredOrgType = await qu.getOrganisationType(ckbUri);
       }
 
-      decisionType = await qu.getReferredDecisionType(
+      referredDecisionType = await qu.getReferredDecisionType(
         referrerDecisionType,
         referrerOrgType,
         referredOrgType,
@@ -164,16 +183,28 @@ app.get('/document-information', async function (req, res) {
       undefined,
       referredOrganisation,
       ckbUri,
-      decisionType,
+      referredDecisionType,
       forDecision,
     );
 
     // execute query
     // TODO: Here we could add a hook to connect to vendor-API if we need to.
-    const triples =
-      (await mu.query(query, { sudo: env.USE_SUDO_QUERIES }))?.results
-        ?.bindings || [];
-    return uti.sendTurtleResponse(res, triples);
+    const response = await mu.query(query, { sudo: env.USE_SUDO_QUERIES });
+    const parsedResults = sparqlJsonParser.parseJsonResults(response);
+    const tripleWriter = new N3.Writer();
+    // .s, .p, and .o because that is how CONSTRUCT queries deliver the
+    // properties.
+    parsedResults.forEach((triple) => {
+      tripleWriter.addQuad(triple.s, triple.p, triple.o);
+    });
+    const triples = await new Promise((resolve, reject) => {
+      tripleWriter.end((err, result) => {
+        if (err) reject(err);
+        resolve(result);
+      });
+    });
+    res.set('Content-Type', 'text/turtle');
+    res.send(triples);
   } catch (error) {
     console.log(error);
     return res.status(500).json({ error: error.message });

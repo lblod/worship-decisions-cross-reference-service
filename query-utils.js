@@ -1,24 +1,29 @@
 import * as mu from 'mu';
 import * as env from './env';
+import * as rst from 'rdf-string-ttl';
+import * as sjp from 'sparqljson-parse';
+const sparqlJsonParser = new sjp.SparqlJsonParser();
 
-export async function bestuurseenheidForSession(sessionUri) {
+export async function bestuurseenheidForSession(session) {
   const queryStr = `
     ${env.SPARQL_PREFIXES}
     SELECT DISTINCT ?bestuurseenheid ?uuid
     WHERE {
-      ${mu.sparqlEscapeUri(sessionUri)} ext:sessionGroup ?bestuurseenheid .
+      ${rst.termToString(session)}
+        ext:sessionGroup ?bestuurseenheid .
       ?bestuurseenheid
         rdf:type besluit:Bestuurseenheid ;
         mu:uuid ?uuid .
     }
     LIMIT 1`;
 
-  let result = await mu.query(queryStr, { sudo: true });
+  let response = await mu.query(queryStr, { sudo: true });
+  const parsedResults = sparqlJsonParser.parseJsonResults(response);
 
-  if (result.results.bindings.length == 1) {
-    return result.results.bindings[0].bestuurseenheid.value;
+  if (parsedResults.length === 1) {
+    return parsedResults[0].bestuurseenheid;
   } else {
-    throw `Unexpected result fetching bestuurseenheid from session ${sessionUri}`;
+    throw `Unexpected result fetching bestuurseenheid from session ${rst.termToString(session)}`;
   }
 }
 
@@ -28,49 +33,46 @@ export async function getOrganisationType(organisation) {
     ${env.SPARQL_PREFIXES}
     SELECT DISTINCT ?code
     WHERE {
-      ${mu.sparqlEscapeUri(organisation)} besluit:classificatie ?code .
+      ${rst.termToString(organisation)} besluit:classificatie ?code .
       ?code rdf:type organisatie:BestuurseenheidClassificatieCode .
     }
     LIMIT 1`,
     { sudo: env.USE_SUDO_QUERIES },
   );
 
-  if (response?.results?.bindings?.length) {
-    return response.results.bindings[0].code.value;
-  }
+  const parsedResults = sparqlJsonParser.parseJsonResults(response);
+  return parsedResults[0]?.code;
 }
 
-export async function getRelatedToActiveCKB(eenheidUri) {
+export async function getRelatedToActiveCKB(eenheid) {
   const queryStr = `
     ${env.SPARQL_PREFIXES}
     SELECT DISTINCT ?ckb
     WHERE {
       ?ckb
-        org:hasSubOrganization ${mu.sparqlEscapeUri(eenheidUri)} ;
+        org:hasSubOrganization ${rst.termToString(eenheid)} ;
         rdf:type ere:CentraalBestuurVanDeEredienst ;
         regorg:orgStatus concepts:63cc561de9188d64ba5840a42ae8f0d6 .
     }
     LIMIT 1`;
-  const result =
-    (await mu.query(queryStr, { sudo: env.USE_SUDO_QUERIES }))?.results
-      ?.bindings || [];
-  return result[0]?.ckb?.value;
+  const response = await mu.query(queryStr, { sudo: env.USE_SUDO_QUERIES });
+  const parsedResults = sparqlJsonParser.parseJsonResults(response);
+  return parsedResults[0]?.ckb;
 }
 
-export async function getEenheidForDecision(decisionUri) {
+export async function getEenheidForDecision(decision) {
   const queryStr = `
     ${env.SPARQL_PREFIXES}
     SELECT DISTINCT ?eenheid
     WHERE {
       ?submission
-        dct:subject ${mu.sparqlEscapeUri(decisionUri)} ;
+        dct:subject ${rst.termToString(decision)} ;
         pav:createdBy ?eenheid .
     }
     LIMIT 1`;
-  const result =
-    (await mu.query(queryStr, { sudo: env.USE_SUDO_QUERIES }))?.results
-      ?.bindings || [];
-  return result[0]?.eenheid?.value;
+  const response = await mu.query(queryStr, { sudo: env.USE_SUDO_QUERIES });
+  const parsedResults = sparqlJsonParser.parseJsonResults(response);
+  return parsedResults[0]?.eenheid;
 }
 
 export async function getReferredDecisionType(
@@ -85,17 +87,16 @@ export async function getReferredDecisionType(
     WHERE {
       ?rule
         rdf:type ref:ReferencingRule ;
-        rdfs:domain ${mu.sparqlEscapeUri(referrerDecisionType)} ;
+        rdfs:domain ${rst.termToString(referrerDecisionType)} ;
         rdfs:range ?referredDecisionType ;
-        lblodBesluit:decidableBy ${mu.sparqlEscapeUri(referrerOrgType)} ;
-        lblodBesluit:referredDecidableBy ${mu.sparqlEscapeUri(referredOrgType)} .
+        lblodBesluit:decidableBy ${rst.termToString(referrerOrgType)} ;
+        lblodBesluit:referredDecidableBy ${rst.termToString(referredOrgType)} .
     }
     LIMIT 1`,
     { sudo: env.USE_SUDO_QUERIES },
   );
-  if (response?.results?.bindings?.length) {
-    return response.results.bindings[0].referredDecisionType.value;
-  }
+  const parsedResults = sparqlJsonParser.parseJsonResults(response);
+  return parsedResults[0]?.referredDecisionType;
 }
 
 export async function isCkbRelevantForDecisionType(decisionType) {
@@ -105,12 +106,12 @@ export async function isCkbRelevantForDecisionType(decisionType) {
     ASK {
       ?rule
         rdf:type ref:ReferencingRule ;
-        rdfs:domain ${mu.sparqlEscapeUri(decisionType)} ;
+        rdfs:domain ${rst.termToString(decisionType)} ;
         lblodBesluit:referredDecidableBy BestuurseenheidClassificatieCode:f9cac08a-13c1-49da-9bcb-f650b0604054 .
     }`,
     { sudo: env.USE_SUDO_QUERIES },
   );
-  return response.boolean;
+  return sparqlJsonParser.parseJsonBoolean(response);
 }
 
 export async function isDecisionTypeFromCKB(decisionType) {
@@ -120,12 +121,12 @@ export async function isDecisionTypeFromCKB(decisionType) {
     ASK {
       ?rule
         rdf:type ref:ReferencingRule ;
-        rdfs:domain ${mu.sparqlEscapeUri(decisionType)} ;
+        rdfs:domain ${rst.termToString(decisionType)} ;
         lblodBesluit:decidableBy BestuurseenheidClassificatieCode:f9cac08a-13c1-49da-9bcb-f650b0604054 .
     }`,
     { sudo: env.USE_SUDO_QUERIES },
   );
-  return response.boolean;
+  return sparqlJsonParser.parseJsonBoolean(response);
 }
 
 export function prepareQuery(
@@ -286,22 +287,24 @@ export function prepareCKBSearchQuery(fromEenheid, forEenheid, decisionType) {
     }`;
 }
 
-export async function isCKB(eenheidUri) {
+export async function isCKB(eenheid) {
   const queryStr = `
     ${env.SPARQL_PREFIXES}
     ASK {
-      ${mu.sparqlEscapeUri(eenheidUri)} rdf:type ere:CentraalBestuurVanDeEredienst .
+      ${rst.termToString(eenheid)} rdf:type ere:CentraalBestuurVanDeEredienst .
     }`;
-  return (await mu.query(queryStr, { sudo: env.USE_SUDO_QUERIES })).boolean;
+  const response = await mu.query(queryStr, { sudo: env.USE_SUDO_QUERIES });
+  return sparqlJsonParser.parseJsonBoolean(response);
 }
 
-export async function isGemeente(eenheidUri) {
+export async function isGemeente(eenheid) {
   const queryStr = `
     ${env.SPARQL_PREFIXES}
     ASK {
-      ${mu.sparqlEscapeUri(eenheidUri)}
+      ${rst.termToString(eenheid)}
         besluit:classificatie | org:classification
           BestuurseenheidClassificatieCode:5ab0e9b8a3b2ca7c5e000001 .
     }`;
-  return (await mu.query(queryStr, { sudo: env.USE_SUDO_QUERIES })).boolean;
+  const response = await mu.query(queryStr, { sudo: env.USE_SUDO_QUERIES });
+  return sparqlJsonParser.parseJsonBoolean(response);
 }
