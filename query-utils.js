@@ -2,6 +2,7 @@ import * as mu from 'mu';
 import * as env from './env';
 import * as rst from 'rdf-string-ttl';
 import * as sjp from 'sparqljson-parse';
+import * as N3 from 'n3';
 const sparqlJsonParser = new sjp.SparqlJsonParser();
 
 export async function bestuurseenheidForSession(session) {
@@ -175,7 +176,7 @@ export async function verifyOrganisationToEBWithoutCKB(
   return sparqlJsonParser.parseJsonBoolean(response);
 }
 
-export function prepareQueryWithCKB(
+export async function searchDocumentsWithCKB(
   referrerOrganisation, // Gemeente
   referredOrganisation, // EB
   ckb,
@@ -228,16 +229,25 @@ export function prepareQueryWithCKB(
       BIND(STRBEFORE(STR(?dateSent), "T") AS ?niceDateSent)
       BIND(CONCAT(?childDecisionTypeLabel, " van ", ?eredienstLabel, " gebundeld en verstuurd door ", ?ckbLabel, " op ", ?niceDateSent) as ?displayLabel)
     }`;
-  return query;
+
+  const response = await mu.query(query, { sudo: env.USE_SUDO_QUERIES });
+  const parsedResults = sparqlJsonParser.parseJsonResults(response);
+  const resultStore = new N3.Store();
+  parsedResults.forEach((res) => {
+    // .s, .p, and .o because that is how CONSTRUCT queries deliver the
+    // properties.
+    resultStore.addQuad(res.s, res.p, res.o);
+  });
+  return resultStore;
 }
 
-export function prepareQueryWithoutCKB(
+export async function searchDocumentsWithoutCKB(
   referrerOrganisation,
   referredOrganisation,
   referredDecisionType,
   referredDecision,
 ) {
-  return `
+  const query = `
     ${env.SPARQL_PREFIXES}
     CONSTRUCT {
       ?subject a ?what ;
@@ -279,4 +289,14 @@ export function prepareQueryWithoutCKB(
       BIND(STRBEFORE(STR(?sessionStarted), "T") AS ?niceSessionStarted)
       BIND(CONCAT(?besluitTypeLabel, " verstuurd op ", ?niceDateSent, " voor zittingsdatum ", ?niceSessionStarted) as ?displayLabel)
     }`;
+
+  const response = await mu.query(query, { sudo: env.USE_SUDO_QUERIES });
+  const parsedResults = sparqlJsonParser.parseJsonResults(response);
+  const resultStore = new N3.Store();
+  parsedResults.forEach((res) => {
+    // .s, .p, and .o because that is how CONSTRUCT queries deliver the
+    // properties.
+    resultStore.addQuad(res.s, res.p, res.o);
+  });
+  return resultStore;
 }

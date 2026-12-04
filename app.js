@@ -1,13 +1,10 @@
 import { app } from 'mu';
-import * as mu from 'mu';
 import * as qu from './query-utils';
 import * as mw from './middlewares';
-import * as env from './env';
+// import * as env from './env';
 import * as rst from 'rdf-string-ttl';
 import * as N3 from 'n3';
 const { namedNode } = N3.DataFactory;
-import * as sjp from 'sparqljson-parse';
-const sparqlJsonParser = new sjp.SparqlJsonParser();
 
 app.use(mw.referrerOrganisation);
 
@@ -27,7 +24,7 @@ app.get('/search-documents', async function (req, res) {
   const referrerOrgType = await qu.getOrganisationType(referrerOrganisation);
   let referredOrgType = await qu.getOrganisationType(referredOrganisation);
 
-  let query;
+  let data;
 
   if (await qu.isCKB(referrerOrganisation)) {
     const referredDecisionType = await qu.getReferredDecisionType(
@@ -50,7 +47,7 @@ app.get('/search-documents', async function (req, res) {
       throw new Error(
         `CKB ${rst.termToString(referrerOrganisation)} is not allowed to refer to documents of worship organisation ${rst.termToString(referredOrganisation)}.`,
       );
-    query = qu.prepareQueryWithoutCKB(
+    data = await qu.searchDocumentsWithoutCKB(
       referrerOrganisation, // CKB
       referredOrganisation, // EB
       referredDecisionType, // EB Decision Type
@@ -94,7 +91,7 @@ app.get('/search-documents', async function (req, res) {
         throw new Error(
           `Organisatian ${rst.termToString(referrerOrganisation)} is not allowed to refer to documents of worship organisation ${rst.termToString(referredOrganisation)}, via CKB ${rst.termToString(ckb)}.`,
         );
-      query = qu.prepareQueryWithCKB(
+      data = await qu.searchDocumentsWithCKB(
         referrerOrganisation, // Gemeente
         referredOrganisation, // EB
         ckb,
@@ -114,7 +111,7 @@ app.get('/search-documents', async function (req, res) {
         throw new Error(
           `Organization ${rst.termToString(referrerOrganisation)} is not allowed to refer to documents of worship organisation ${rst.termToString(referredOrganisation)}.`,
         );
-      query = qu.prepareQueryWithoutCKB(
+      data = await qu.searchDocumentsWithoutCKB(
         referrerOrganisation, // Gemeente
         referredOrganisation, // EB
         referredDecisionType, // EB Decision Type
@@ -123,13 +120,9 @@ app.get('/search-documents', async function (req, res) {
   }
 
   // TODO: Here we could add a hook to connect to vendor-API if we need to.
-  const response = await mu.query(query, { sudo: env.USE_SUDO_QUERIES });
-  const parsedResults = sparqlJsonParser.parseJsonResults(response);
   const tripleWriter = new N3.Writer();
-  // .s, .p, and .o because that is how CONSTRUCT queries deliver the
-  // properties.
-  parsedResults.forEach((triple) => {
-    tripleWriter.addQuad(triple.s, triple.p, triple.o);
+  data.forEach((triple) => {
+    tripleWriter.addQuad(triple);
   });
   const triples = await new Promise((resolve, reject) => {
     tripleWriter.end((err, result) => {
@@ -153,7 +146,7 @@ app.get('/document-information', async function (req, res) {
     );
   }
 
-  let query;
+  let data;
 
   if (await qu.isCKB(referrerOrganisation)) {
     const isVerifiedCKB = await qu.verifyCKBToEB(
@@ -164,7 +157,7 @@ app.get('/document-information', async function (req, res) {
       throw new Error(
         `CKB ${rst.termToString(referrerOrganisation)} is not allowed to refer to documents of worship organisation ${rst.termToString(referredOrganisation)}.`,
       );
-    query = qu.prepareQueryWithoutCKB(
+    data = await qu.searchDocumentsWithoutCKB(
       referrerOrganisation, // CKB
       referredOrganisation, // EB
       undefined, // EB Decision Type
@@ -193,7 +186,7 @@ app.get('/document-information', async function (req, res) {
         throw new Error(
           `Organisatian ${rst.termToString(referrerOrganisation)} is not allowed to refer to documents of worship organisation ${rst.termToString(referredOrganisation)}, via CKB ${rst.termToString(ckb)}.`,
         );
-      query = qu.prepareQueryWithCKB(
+      data = await qu.searchDocumentsWithCKB(
         referrerOrganisation, // Gemeente
         referredOrganisation, // EB
         ckb,
@@ -209,7 +202,7 @@ app.get('/document-information', async function (req, res) {
         throw new Error(
           `Organization ${rst.termToString(referrerOrganisation)} is not allowed to refer to documents of worship organisation ${rst.termToString(referredOrganisation)}.`,
         );
-      query = qu.prepareQueryWithoutCKB(
+      data = await qu.searchDocumentsWithoutCKB(
         referrerOrganisation, // Gemeente
         referredOrganisation, // EB
         undefined, // EB Decision Type
@@ -219,13 +212,9 @@ app.get('/document-information', async function (req, res) {
   }
 
   // TODO: Here we could add a hook to connect to vendor-API if we need to.
-  const response = await mu.query(query, { sudo: env.USE_SUDO_QUERIES });
-  const parsedResults = sparqlJsonParser.parseJsonResults(response);
   const tripleWriter = new N3.Writer();
-  // .s, .p, and .o because that is how CONSTRUCT queries deliver the
-  // properties.
-  parsedResults.forEach((triple) => {
-    tripleWriter.addQuad(triple.s, triple.p, triple.o);
+  data.forEach((triple) => {
+    tripleWriter.addQuad(triple);
   });
   const triples = await new Promise((resolve, reject) => {
     tripleWriter.end((err, result) => {
