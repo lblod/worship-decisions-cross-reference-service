@@ -11,12 +11,6 @@ const sparqlJsonParser = new sjp.SparqlJsonParser();
 
 app.use(mw.referrerOrganisation);
 
-app.get('/hello', function (req, res) {
-  res.send(
-    `Hello from worship-decisions-cross-reference-service (${env.CREATOR})`,
-  );
-});
-
 app.get('/search-documents', async function (req, res) {
   try {
     // TODO: rename these confusing properties in the frontend.
@@ -56,7 +50,8 @@ app.get('/search-documents', async function (req, res) {
         relatedDecisionType,
       );
     } else {
-      // Check if it is relevant to fetch the CKB related to the submission based on decision type
+      // Check if it is relevant to fetch the CKB related to the submission
+      // based on decision type
       const isCkbRelevant =
         await qu.isCkbRelevantForDecisionType(referrerDecisionType);
       let ckbUri, decisionType;
@@ -95,7 +90,6 @@ app.get('/search-documents', async function (req, res) {
       );
     }
 
-    // execute query
     // TODO: Here we could add a hook to connect to vendor-API if we need to.
     const response = await mu.query(query, { sudo: env.USE_SUDO_QUERIES });
     const parsedResults = sparqlJsonParser.parseJsonResults(response);
@@ -187,7 +181,6 @@ app.get('/document-information', async function (req, res) {
       forDecision,
     );
 
-    // execute query
     // TODO: Here we could add a hook to connect to vendor-API if we need to.
     const response = await mu.query(query, { sudo: env.USE_SUDO_QUERIES });
     const parsedResults = sparqlJsonParser.parseJsonResults(response);
