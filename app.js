@@ -1,147 +1,258 @@
-import { app, query as muQuery } from 'mu';
-import {
-  getReferredDecisionType,
-  getRelatedToActiveCKB,
-  getEenheidForDecision,
-  getOrganisationType,
-  prepareQuery,
-  isCKB,
-  isGemeente,
-  isDecisionTypeFromCKB,
-  isCkbRelevantForDecisionType,
-  prepareCKBSearchQuery,
-  USE_SUDO_QUERIES
-} from './query-utils';
-import { referrerOrganisation } from './middlewares.js';
-import { invalidDecisionTypeError, sendTurtleResponse } from './utils.js';
+import { app } from 'mu';
+import * as qu from './query-utils';
+import * as mw from './middlewares';
+// import * as env from './env';
+import * as rst from 'rdf-string-ttl';
+import * as N3 from 'n3';
+const { namedNode } = N3.DataFactory;
 
-const BYPASS_HOP_CENTRAAL_BESTUUR = process.env.BYPASS_HOP_CENTRAAL_BESTUUR || false;
+app.use(mw.referrerOrganisation);
 
-app.use(referrerOrganisation);
-
-app.get('/hello', function (req, res) {
-  res.send('Hello from worship-decisions-cross-reference-service');
-});
-
-app.get('/search-documents', async function (req, res) {
+app.get('/search-documents', async function (req, res, next) {
   try {
-    const referrerDecisionType = req.query.forDecisionType;
-    const referredOrganisation = req.query.forEenheid;
-
+    // TODO: rename these confusing properties in the frontend.
+    let referrerDecisionType = req.query.forDecisionType;
+    let referredOrganisation = req.query.forEenheid;
     if (!referrerDecisionType || !referredOrganisation) {
-      return res.status(400).json({
-        error: "Missing required query parameters. Please provide 'forDecisionType' and 'forEenheid'."
-      });
+      throw new Error(
+        'Missing required query parameters. Please provide "forDecisionType" and "forEenheid".',
+      );
     }
+    referrerDecisionType = namedNode(referrerDecisionType);
+    referredOrganisation = namedNode(referredOrganisation);
 
     const referrerOrganisation = req.referrerOrganisation;
-    const referrerOrgType = await getOrganisationType(referrerOrganisation);
-    const referredOrgType = await getOrganisationType(referredOrganisation);
+    const referrerOrgType = await qu.getOrganisationType(referrerOrganisation);
+    let referredOrgType = await qu.getOrganisationType(referredOrganisation);
 
-    let query;
+    let data;
 
-    if (await isCKB(referrerOrganisation)) {
-      const relatedDecisionType = await getReferredDecisionType(referrerDecisionType, referrerOrgType, referredOrgType);
+    if (await qu.isCKB(referrerOrganisation)) {
+      const referredDecisionType = await qu.getReferredDecisionType(
+        referrerDecisionType,
+        referrerOrgType,
+        referredOrgType,
+      );
 
-      if (!relatedDecisionType) {
-        return invalidDecisionTypeError(res, referrerDecisionType);
+      if (!referredDecisionType) {
+        throw new Error(
+          `No related document/decisionType found ${rst.termToString(referrerDecisionType)}. Aborting`,
+        );
       }
 
-      query = prepareCKBSearchQuery(referrerOrganisation, referredOrganisation, relatedDecisionType);
+      const isVerifiedCKB = await qu.verifyCKBToEB(
+        referrerOrganisation,
+        referredOrganisation,
+      );
+      if (!isVerifiedCKB)
+        throw new Error(
+          `CKB ${rst.termToString(referrerOrganisation)} is not allowed to refer to documents of worship organisation ${rst.termToString(referredOrganisation)}.`,
+        );
+      data = await qu.searchDocuments(
+        referrerOrganisation, // CKB
+        referredOrganisation, // EB
+        referredDecisionType, // EB Decision Type
+      );
     } else {
-      // Check if it is relevant to fetch the CKB related to the submission based on decision type
-      const isCkbRelevant = await isCkbRelevantForDecisionType(referrerDecisionType);
-      let ckbUri, decisionType;
+      // Check if it is relevant to fetch the CKB related to the submission
+      // based on decision type
+      const isCkbRelevant =
+        await qu.isCkbRelevantForDecisionType(referrerDecisionType);
+      let ckb, ckbDecisionType, ckbType;
 
       if (isCkbRelevant) {
         // Figure out to what CKB the administrative unit (= the EB) is related to
-        ckbUri = await getRelatedToActiveCKB(referredOrganisation);
+        ckb = await qu.getRelatedCKB(referredOrganisation);
+        const isCKBActive = await qu.isCKBActive(ckb);
+        if (!isCKBActive)
+          throw new Error(
+            `CKB ${rst.termToString(ckb)} is not active so no documents can be referred from it.`,
+          );
+        // TODO: re-implement the BYPASS
+        // if (env.BYPASS_HOP_CENTRAAL_BESTUUR) {
+        //   console.warn(
+        //     'Skipping extra hop centraal bestuur. This should only be used in development mode.',
+        //   );
+        //   ckb = undefined;
+        // }
+        ckbType = await qu.getOrganisationType(ckb);
         // TODO: what if CKB is not correctly set up for this EB (has happened). Provide error message.
-        if (BYPASS_HOP_CENTRAAL_BESTUUR) {
-          console.warn(`Skipping extra hop centraal bestuur. This should only be used in development mode.`);
-          ckbUri = undefined;
+        ckbDecisionType = await qu.getReferredDecisionType(
+          referrerDecisionType,
+          referrerOrgType,
+          ckbType,
+        );
+        if (!ckbDecisionType) {
+          throw new Error(
+            `No related document/decisionType found ${rst.termToString(referrerDecisionType)}. Aborting`,
+          );
         }
-      }
 
-      if (ckbUri) {
-        const ckbType = await getOrganisationType(ckbUri);
-        decisionType = await getReferredDecisionType(referrerDecisionType, referrerOrgType, ckbType);
+        const isVerifiedOrgCKBToEB = await qu.verifyOrganisationToEBWithCKB(
+          referrerOrganisation,
+          ckb,
+          referredOrganisation,
+        );
+        if (!isVerifiedOrgCKBToEB)
+          throw new Error(
+            `Organisatian ${rst.termToString(referrerOrganisation)} is not allowed to refer to documents of worship organisation ${rst.termToString(referredOrganisation)}, via CKB ${rst.termToString(ckb)}.`,
+          );
+        data = await qu.searchDocumentsWithCKB(
+          referrerOrganisation, // Gemeente
+          referredOrganisation, // EB
+          ckb,
+          ckbDecisionType, // CKB Decision type
+        );
       } else {
-        decisionType = await getReferredDecisionType(referrerDecisionType, referrerOrgType, referredOrgType);
+        const referredDecisionType = await qu.getReferredDecisionType(
+          referrerDecisionType,
+          referrerOrgType,
+          referredOrgType,
+        );
+        const isVerifiedOrgToEB = await qu.verifyOrganisationToEBWithoutCKB(
+          referrerOrganisation,
+          referredOrganisation,
+        );
+        if (!isVerifiedOrgToEB)
+          throw new Error(
+            `Organization ${rst.termToString(referrerOrganisation)} is not allowed to refer to documents of worship organisation ${rst.termToString(referredOrganisation)}.`,
+          );
+        data = await qu.searchDocuments(
+          referrerOrganisation, // Gemeente
+          referredOrganisation, // EB
+          referredDecisionType, // EB Decision Type
+        );
       }
-
-      if (!decisionType) {
-        return invalidDecisionTypeError(res, referrerDecisionType);
-      }
-
-      query = prepareQuery(referrerOrganisation, referredOrganisation, ckbUri, decisionType);
     }
 
-    // execute query
     // TODO: Here we could add a hook to connect to vendor-API if we need to.
-    const triples = (await muQuery(query, { sudo: USE_SUDO_QUERIES }))?.results?.bindings || [];
-    return sendTurtleResponse(res, triples);
-  } catch (error) {
-    console.log(error);
-    return res.status(500).json({ error: error.message });
+    const tripleWriter = new N3.Writer();
+    data.forEach((triple) => {
+      tripleWriter.addQuad(triple);
+    });
+    const triples = await new Promise((resolve, reject) => {
+      tripleWriter.end((err, result) => {
+        if (err) reject(err);
+        resolve(result);
+      });
+    });
+    res.set('Content-Type', 'text/turtle');
+    res.send(triples).end();
+  } catch (err) {
+    next(err);
   }
 });
 
-app.get('/document-information', async function (req, res) {
+app.get('/document-information', async function (req, res, next) {
   try {
-    const referrerDecisionType = req.query.forDecisionType;
-    const forDecision = req.query.forRelatedDecision;
-    const referredOrganisation = await getEenheidForDecision(forDecision);
+    const referrerDecisionType = namedNode(req.query.forDecisionType);
+    const referredDecision = namedNode(req.query.forRelatedDecision);
+    const referredOrganisation =
+      await qu.getEenheidForDecision(referredDecision);
+    const referrerOrganisation = req.referrerOrganisation;
 
-    const isLoggedInAsGemeente = await isGemeente(req.referrerOrganisation);
-    const isSubmissionSentByCKB = await isDecisionTypeFromCKB(referrerDecisionType);
+    if (referredDecision?.value && !referrerDecisionType?.value) {
+      throw new Error(
+        'Missing required query parameters. Both "forDecision" and "forDecisionType" are required.',
+      );
+    }
 
-    const referrerOrgType = await getOrganisationType(req.referrerOrganisation);
-    let referredOrgType = await getOrganisationType(referredOrganisation);
+    let data;
 
-    let ckbUri;
-    let decisionType;
-
-    /*
-      When logged in as a municipality and opening a submission sent by that municipality, we need extra info on whether
-      a CKB exists between the EB and the municipality to pick the correct mapping and triples.
-
-      We exclude the case where, when logged in as a municipality, the user opens a submission that the municipality can
-      view BUT that has been submitted by a different administrative units (in practice, it will always be a CKB).
-    */
-    if (isLoggedInAsGemeente && !isSubmissionSentByCKB) {
-        if (forDecision && !referrerDecisionType) {
-        return res.status(400).json({
-          error: `Missing required query parameters. Both "forDecision" and "forDecisionType" are required.`
-        });
-      }
-
-      const isCkbRelevant = await isCkbRelevantForDecisionType(referrerDecisionType);
+    if (await qu.isCKB(referrerOrganisation)) {
+      const isVerifiedCKB = await qu.verifyCKBToEB(
+        referrerOrganisation,
+        referredOrganisation,
+      );
+      if (!isVerifiedCKB)
+        throw new Error(
+          `CKB ${rst.termToString(referrerOrganisation)} is not allowed to refer to documents of worship organisation ${rst.termToString(referredOrganisation)}.`,
+        );
+      data = await qu.searchDocuments(
+        referrerOrganisation, // CKB
+        referredOrganisation, // EB
+        undefined, // EB Decision Type
+        referredDecision, // EB Decision
+      );
+    } else {
+      const isCkbRelevant =
+        await qu.isCkbRelevantForDecisionType(referrerDecisionType);
 
       if (isCkbRelevant) {
-        // Figure out whether the administrative unit is related to a CKB or is a CKB itself
-        ckbUri = await getRelatedToActiveCKB(referredOrganisation);
-
-        if (BYPASS_HOP_CENTRAAL_BESTUUR) {
-          console.warn(`Skipping extra hop centraal bestuur. This should only be used in development mode.`);
-          ckbUri = null;
-        }
-
-        if (ckbUri)
-          referredOrgType = await getOrganisationType(ckbUri);
+        // Figure out to what CKB the administrative unit (= the EB) is related to
+        const ckb = await qu.getRelatedCKB(referredOrganisation);
+        const isCKBActive = await qu.isCKBActive(ckb);
+        if (!isCKBActive)
+          throw new Error(
+            `CKB ${rst.termToString(ckb)} is not active so no documents can be referred from it.`,
+          );
+        // TODO: re-implement the BYPASS
+        // if (env.BYPASS_HOP_CENTRAAL_BESTUUR) {
+        //   console.warn(
+        //     'Skipping extra hop centraal bestuur. This should only be used in development mode.',
+        //   );
+        //   ckb = undefined;
+        // }
+        const isVerifiedOrgCKBToEB = await qu.verifyOrganisationToEBWithCKB(
+          referrerOrganisation,
+          ckb,
+          referredOrganisation,
+        );
+        if (!isVerifiedOrgCKBToEB)
+          throw new Error(
+            `Organisatian ${rst.termToString(referrerOrganisation)} is not allowed to refer to documents of worship organisation ${rst.termToString(referredOrganisation)}, via CKB ${rst.termToString(ckb)}.`,
+          );
+        data = await qu.searchDocumentsWithCKB(
+          referrerOrganisation, // Gemeente
+          referredOrganisation, // EB
+          ckb,
+          undefined, // CKB Decision type
+          referredDecision, // EB Decision Type
+        );
+      } else {
+        const isVerifiedOrgToEB = await qu.verifyOrganisationToEBWithoutCKB(
+          referrerOrganisation,
+          referredOrganisation,
+        );
+        if (!isVerifiedOrgToEB)
+          throw new Error(
+            `Organization ${rst.termToString(referrerOrganisation)} is not allowed to refer to documents of worship organisation ${rst.termToString(referredOrganisation)}.`,
+          );
+        data = await qu.searchDocuments(
+          referrerOrganisation, // Gemeente
+          referredOrganisation, // EB
+          undefined, // EB Decision Type
+          referredDecision, // EB Decision
+        );
       }
-
-      decisionType = await getReferredDecisionType(referrerDecisionType, referrerOrgType, referredOrgType);
     }
 
-    const query = prepareQuery(undefined, referredOrganisation, ckbUri, decisionType, forDecision);
-
-    // execute query
     // TODO: Here we could add a hook to connect to vendor-API if we need to.
-    const triples = (await muQuery(query, {sudo: USE_SUDO_QUERIES}))?.results?.bindings || [];
-    return sendTurtleResponse(res, triples);
-  } catch (error) {
-    console.log(error);
-    return res.status(500).json({ error: error.message });
+    const tripleWriter = new N3.Writer();
+    data.forEach((triple) => {
+      tripleWriter.addQuad(triple);
+    });
+    const triples = await new Promise((resolve, reject) => {
+      tripleWriter.end((err, result) => {
+        if (err) reject(err);
+        resolve(result);
+      });
+    });
+    res.set('Content-Type', 'text/turtle');
+    res.send(triples).end();
+  } catch (err) {
+    next(err);
   }
 });
+
+/* eslint-disable no-unused-vars */
+app.use(async (err, req, res, next) => {
+  console.error(err);
+  res
+    .status(500)
+    .json({
+      error: err.message,
+    })
+    .end();
+});
+/* eslint-enable no-unused-vars */
