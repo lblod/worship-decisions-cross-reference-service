@@ -45,49 +45,57 @@ app.get('/search-documents', async function (req, res) {
       }
 
       query = qu.prepareCKBSearchQuery(
-        referrerOrganisation,
-        referredOrganisation,
-        relatedDecisionType,
+        referrerOrganisation, // CKB
+        referredOrganisation, // EB
+        referredDecisionType, // EB Decision Type
       );
     } else {
       // Check if it is relevant to fetch the CKB related to the submission
       // based on decision type
       const isCkbRelevant =
         await qu.isCkbRelevantForDecisionType(referrerDecisionType);
-      let ckbUri, decisionType;
+      let ckb, ckbDecisionType, ckbType;
 
       if (isCkbRelevant) {
         // Figure out to what CKB the administrative unit (= the EB) is related to
-        ckbUri = await qu.getRelatedToActiveCKB(referredOrganisation);
+        ckb = await qu.getRelatedToActiveCKB(referredOrganisation);
+        // TODO: re-implement the BYPASS
+        // if (env.BYPASS_HOP_CENTRAAL_BESTUUR) {
+        //   console.warn(
+        //     'Skipping extra hop centraal bestuur. This should only be used in development mode.',
+        //   );
+        //   ckb = undefined;
+        // }
+        ckbType = await qu.getOrganisationType(ckb);
         // TODO: what if CKB is not correctly set up for this EB (has happened). Provide error message.
-        if (env.BYPASS_HOP_CENTRAAL_BESTUUR) {
-          console.warn(
-            'Skipping extra hop centraal bestuur. This should only be used in development mode.',
-          );
-          ckbUri = undefined;
+        ckbDecisionType = await qu.getReferredDecisionType(
+          referrerDecisionType,
+          referrerOrgType,
+          ckbType,
+        );
+        if (!ckbDecisionType) {
+          return res.status(400).json({
+            error: `No related document/decisionType found ${rst.termToString(referrerDecisionType)}. Aborting`,
+          });
         }
+        query = qu.prepareQueryWithCKB(
+          referrerOrganisation, // Gemeente
+          referredOrganisation, // EB
+          ckb,
+          ckbDecisionType, // CKB Decision type
+        );
+      } else {
+        const referredDecisionType = await qu.getReferredDecisionType(
+          referrerDecisionType,
+          referrerOrgType,
+          referredOrgType,
+        );
+        query = qu.prepareQueryWithoutCKB(
+          referrerOrganisation, // Gemeente
+          referredOrganisation, // EB
+          referredDecisionType, // EB Decision Type
+        );
       }
-
-      if (ckbUri) {
-        referredOrgType = await qu.getOrganisationType(ckbUri);
-      }
-
-      decisionType = await qu.getReferredDecisionType(
-        referrerDecisionType,
-        referrerOrgType,
-        referredOrgType,
-      );
-
-      if (!decisionType) {
-        return uti.invalidDecisionTypeError(res, referrerDecisionType);
-      }
-
-      query = qu.prepareQuery(
-        referrerOrganisation,
-        referredOrganisation,
-        ckbUri,
-        decisionType,
-      );
     }
 
     // TODO: Here we could add a hook to connect to vendor-API if we need to.
