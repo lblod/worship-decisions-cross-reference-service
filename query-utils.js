@@ -114,18 +114,13 @@ export async function isCkbRelevantForDecisionType(decisionType) {
   return sparqlJsonParser.parseJsonBoolean(response);
 }
 
-export async function isDecisionTypeFromCKB(decisionType) {
-  const response = await mu.query(
-    `
+export async function isCKB(eenheid) {
+  const queryStr = `
     ${env.SPARQL_PREFIXES}
     ASK {
-      ?rule
-        rdf:type ref:ReferencingRule ;
-        rdfs:domain ${rst.termToString(decisionType)} ;
-        lblodBesluit:decidableBy BestuurseenheidClassificatieCode:f9cac08a-13c1-49da-9bcb-f650b0604054 .
-    }`,
-    { sudo: env.USE_SUDO_QUERIES },
-  );
+      ${rst.termToString(eenheid)} rdf:type ere:CentraalBestuurVanDeEredienst .
+    }`;
+  const response = await mu.query(queryStr, { sudo: env.USE_SUDO_QUERIES });
   return sparqlJsonParser.parseJsonBoolean(response);
 }
 
@@ -295,26 +290,4 @@ export function prepareCKBSearchQuery(
       BIND(STRBEFORE(STR(?sessionStarted), "T") AS ?niceSessionStarted)
       BIND(CONCAT(?besluitTypeLabel, " verstuurd op ", ?niceDateSent, " voor zittingsdatum ", ?niceSessionStarted) as ?displayLabel)
     }`;
-}
-
-export async function isCKB(eenheid) {
-  const queryStr = `
-    ${env.SPARQL_PREFIXES}
-    ASK {
-      ${rst.termToString(eenheid)} rdf:type ere:CentraalBestuurVanDeEredienst .
-    }`;
-  const response = await mu.query(queryStr, { sudo: env.USE_SUDO_QUERIES });
-  return sparqlJsonParser.parseJsonBoolean(response);
-}
-
-export async function isGemeente(eenheid) {
-  const queryStr = `
-    ${env.SPARQL_PREFIXES}
-    ASK {
-      ${rst.termToString(eenheid)}
-        besluit:classificatie | org:classification
-          BestuurseenheidClassificatieCode:5ab0e9b8a3b2ca7c5e000001 .
-    }`;
-  const response = await mu.query(queryStr, { sudo: env.USE_SUDO_QUERIES });
-  return sparqlJsonParser.parseJsonBoolean(response);
 }
