@@ -241,7 +241,7 @@ export async function searchDocumentsWithCKB(
   return resultStore;
 }
 
-export async function searchDocumentsWithoutCKB(
+export async function searchDocuments(
   referrerOrganisation,
   referredOrganisation,
   referredDecisionType,

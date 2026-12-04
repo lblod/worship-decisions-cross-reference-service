@@ -47,7 +47,7 @@ app.get('/search-documents', async function (req, res) {
       throw new Error(
         `CKB ${rst.termToString(referrerOrganisation)} is not allowed to refer to documents of worship organisation ${rst.termToString(referredOrganisation)}.`,
       );
-    data = await qu.searchDocumentsWithoutCKB(
+    data = await qu.searchDocuments(
       referrerOrganisation, // CKB
       referredOrganisation, // EB
       referredDecisionType, // EB Decision Type
@@ -111,7 +111,7 @@ app.get('/search-documents', async function (req, res) {
         throw new Error(
           `Organization ${rst.termToString(referrerOrganisation)} is not allowed to refer to documents of worship organisation ${rst.termToString(referredOrganisation)}.`,
         );
-      data = await qu.searchDocumentsWithoutCKB(
+      data = await qu.searchDocuments(
         referrerOrganisation, // Gemeente
         referredOrganisation, // EB
         referredDecisionType, // EB Decision Type
@@ -157,7 +157,7 @@ app.get('/document-information', async function (req, res) {
       throw new Error(
         `CKB ${rst.termToString(referrerOrganisation)} is not allowed to refer to documents of worship organisation ${rst.termToString(referredOrganisation)}.`,
       );
-    data = await qu.searchDocumentsWithoutCKB(
+    data = await qu.searchDocuments(
       referrerOrganisation, // CKB
       referredOrganisation, // EB
       undefined, // EB Decision Type
@@ -202,7 +202,7 @@ app.get('/document-information', async function (req, res) {
         throw new Error(
           `Organization ${rst.termToString(referrerOrganisation)} is not allowed to refer to documents of worship organisation ${rst.termToString(referredOrganisation)}.`,
         );
-      data = await qu.searchDocumentsWithoutCKB(
+      data = await qu.searchDocuments(
         referrerOrganisation, // Gemeente
         referredOrganisation, // EB
         undefined, // EB Decision Type
