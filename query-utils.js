@@ -250,6 +250,7 @@ export function prepareCKBSearchQuery(
   referrerOrganisation,
   referredOrganisation,
   referredDecisionType,
+  referredDecision,
 ) {
   return `
     ${env.SPARQL_PREFIXES}
@@ -264,7 +265,8 @@ export function prepareCKBSearchQuery(
     } WHERE {
       VALUES ?referredOrganisation { ${rst.termToString(referredOrganisation)} }
       VALUES ?referrerOrganisation { ${rst.termToString(referrerOrganisation)} }
-      VALUES ?besluitType { ${rst.termToString(referredDecisionType)} }
+      ${referredDecisionType ? `VALUES ?besluitType { ${rst.termToString(referredDecisionType)} }` : ''}
+      ${referredDecision ? `VALUES ?subject { ${rst.termToString(referredDecision)} }` : ''}
 
       ?referrerOrganisation org:hasSubOrganization ?referredOrganisation .
       ?referredOrganisation skos:prefLabel ?eredienstLabel .

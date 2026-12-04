@@ -123,71 +123,58 @@ app.get('/search-documents', async function (req, res) {
 
 app.get('/document-information', async function (req, res) {
   try {
-    const referrerDecisionType = req.query.forDecisionType;
-    const forDecision = req.query.forRelatedDecision;
-    const referredOrganisation = await qu.getEenheidForDecision(forDecision);
+    const referrerDecisionType = namedNode(req.query.forDecisionType);
+    const referredDecision = namedNode(req.query.forRelatedDecision);
+    const referredOrganisation =
+      await qu.getEenheidForDecision(referredDecision);
+    const referrerOrganisation = req.referrerOrganisation;
 
-    const isLoggedInAsGemeente = await qu.isGemeente(req.referrerOrganisation);
-    const isSubmissionSentByCKB =
-      await qu.isDecisionTypeFromCKB(referrerDecisionType);
+    if (referredDecision?.value && !referrerDecisionType?.value) {
+      return res.status(400).json({
+        error:
+          'Missing required query parameters. Both "forDecision" and "forDecisionType" are required.',
+      });
+    }
 
-    const referrerOrgType = await qu.getOrganisationType(
-      req.referrerOrganisation,
-    );
-    let referredOrgType = await qu.getOrganisationType(referredOrganisation);
+    let query;
 
-    let ckbUri;
-    let referredDecisionType;
-
-    /*
-      When logged in as a municipality and opening a submission sent by that
-      municipality, we need extra info on whether a CKB exists between the EB
-      and the municipality to pick the correct mapping and triples.
-
-      We exclude the case where, when logged in as a municipality, the user
-      opens a submission that the municipality can view BUT that has been
-      submitted by a different administrative units (in practice, it will
-      always be a CKB).
-    */
-    if (isLoggedInAsGemeente && !isSubmissionSentByCKB) {
-      if (forDecision && !referrerDecisionType) {
-        return res.status(400).json({
-          error:
-            'Missing required query parameters. Both "forDecision" and "forDecisionType" are required.',
-        });
-      }
-
+    if (await qu.isCKB(referrerOrganisation)) {
+      query = qu.prepareCKBSearchQuery(
+        referrerOrganisation, // CKB
+        referredOrganisation, // EB
+        undefined, // EB Decision Type
+        referredDecision, // EB Decision
+      );
+    } else {
       const isCkbRelevant =
         await qu.isCkbRelevantForDecisionType(referrerDecisionType);
 
       if (isCkbRelevant) {
-        // Figure out whether the administrative unit is related to a CKB or is a CKB itself
-        ckbUri = await qu.getRelatedToActiveCKB(referredOrganisation);
-
-        if (env.BYPASS_HOP_CENTRAAL_BESTUUR) {
-          console.warn(
-            'Skipping extra hop centraal bestuur. This should only be used in development mode.',
-          );
-          ckbUri = null;
-        }
-
-        if (ckbUri) referredOrgType = await qu.getOrganisationType(ckbUri);
+        // Figure out to what CKB the administrative unit (= the EB) is related to
+        const ckb = await qu.getRelatedToActiveCKB(referredOrganisation);
+        // TODO: re-implement the BYPASS
+        // if (env.BYPASS_HOP_CENTRAAL_BESTUUR) {
+        //   console.warn(
+        //     'Skipping extra hop centraal bestuur. This should only be used in development mode.',
+        //   );
+        //   ckb = undefined;
+        // }
+        query = qu.prepareQueryWithCKB(
+          referrerOrganisation, // Gemeente
+          referredOrganisation, // EB
+          ckb,
+          undefined, // CKB Decision type
+          referredDecision, // EB Decision Type
+        );
+      } else {
+        query = qu.prepareQueryWithoutCKB(
+          referrerOrganisation, // Gemeente
+          referredOrganisation, // EB
+          undefined, // EB Decision Type
+          referredDecision, // EB Decision
+        );
       }
-
-      referredDecisionType = await qu.getReferredDecisionType(
-        referrerDecisionType,
-        referrerOrgType,
-        referredOrgType,
-      );
     }
-
-    const query = qu.prepareQuery(
-      undefined,
-      referredOrganisation,
-      ckbUri,
-      referredDecisionType,
-      forDecision,
-    );
 
     // TODO: Here we could add a hook to connect to vendor-API if we need to.
     const response = await mu.query(query, { sudo: env.USE_SUDO_QUERIES });
